@@ -43,7 +43,7 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "no-store" } });
     }
     const test = (await listTests()).find((item) => item.id === body.testId);
-    if (!test) throw new PaymentError("This test is unavailable.", 404);
+    if (!test || test.id === "astro-reading") throw new PaymentError("This test is unavailable.", 404);
     let questions = await listQuestions(test.id);
     const choices = body.answerChoices;
     questions = restoreRetiredCoreSkips(questions, choices, body.answerOptionIds);
@@ -69,6 +69,15 @@ export async function POST(request: Request) {
     const templates = questions.some(q=>q.reportConfig?.version === FIXED_VERSION) ? await getFixedTemplates() : undefined;
     const answers = Object.fromEntries(questions.map(q => [q.id, choices[q.id]]));
     const { result, deepResult } = buildChoiceReport(test, questions, choices, templates ?? undefined);
+    if(test.home?.reading){
+      const modules=questions.map(q=>{
+        const option=q.options[choices[q.id]];
+        return {title:q.prompt,explanation:option.label,reflection:option.interpretation?.trim()??""};
+      });
+      if(test.reportPriceCents>0 && modules.some(m=>!m.reflection)) throw new PaymentError("This quiz is being updated.",409);
+      result.summary=modules.map(m=>m.explanation).join(" · ");
+      deepResult.modules=modules;
+    }
     const reportId = crypto.randomUUID();
     const profile = await submitQuiz({
       sessionId: body.sessionId, profileId, email: email.normalized, marketingConsent: body.marketingConsent === true,

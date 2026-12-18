@@ -1,0 +1,260 @@
+.page {
+  min-height: 100dvh;
+  background: white;
+  color: #111114;
+  font:
+    15px/1.36 Arial,
+    sans-serif;
+}
+.inner {
+  width: min(92%, 1060px);
+  margin: auto;
+}
+.page header,
+.page header button,
+.page summary,
+.bar,
+.bar button,
+.hero > span,
+.page nav,
+.page nav span,
+.dots,
+.page footer {
+  display: flex;
+  align-items: center;
+}
+.page header {
+  height: clamp(58px, 15vw, 82px);
+}
+.page h1 {
+  font: 800 clamp(21px, 5.7vw, 31px) Arial;
+  letter-spacing: -1px;
+  margin: 0 auto 0 0;
+}
+.page button,
+.page summary {
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.page header button,
+.page summary {
+  width: 42px;
+  height: 44px;
+  justify-content: center;
+}
+.page summary::-webkit-details-marker {
+  display: none;
+}
+.page details {
+  position: relative;
+  margin-right: -9px;
+}
+.page details div {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: 160px;
+  background: white;
+  box-shadow: 0 5px 24px #22193222;
+  z-index: 5;
+  border-radius: 12px;
+  padding: 6px;
+}
+.page details div a {
+  display: block;
+  padding: 10px;
+}
+.page a {
+  color: inherit;
+  text-decoration: none;
+}
+.page input {
+  width: 100%;
+  border: 1px solid #ccc;
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.hero {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: clamp(144px, 41vw, 340px);
+  padding: 18px 0 18px 6%;
+  border-radius: clamp(16px, 5vw, 26px);
+  overflow: hidden;
+  touch-action: pan-y;
+  background: #34201b;
+  color: white !important;
+  user-select: none;
+}
+.backdrop,
+.hero:before {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.hero:before {
+  content: "";
+  background: linear-gradient(90deg, #140a0799, transparent 70%);
+  z-index: -1;
+}
+.hero strong {
+  width: 43%;
+  font: 800 clamp(24px, 7.3vw, 55px)/1.02 Arial;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.hero .long {
+  font-size: clamp(19px, 5.6vw, 47px);
+  width: 60%;
+}
+.hero > span {
+  color: #111;
+  background: white;
+  gap: 6px;
+  border-radius: 30px;
+  padding: 8px 15px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.dots {
+  position: relative;
+  justify-content: center;
+  min-height: 30px;
+  flex-wrap: wrap;
+  padding: 0 34px;
+}
+.dots button {
+  padding: 12px 6px;
+}
+.dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: #d0ced1;
+}
+.dots [aria-current="true"] i {
+  width: 17px;
+  background: #111;
+}
+.dots .pause {
+  position: absolute;
+  right: 0;
+  padding: 6px;
+  color: #625d68;
+}
+.page nav {
+  padding: 18px 0 32px;
+  justify-content: space-around;
+  overflow: auto;
+  scrollbar-width: none;
+  gap: 3px;
+}
+.page nav button {
+  text-align: center;
+  flex: 1;
+  min-width: 18%;
+  max-width: 24%;
+  font-size: clamp(11px, 3.1vw, 15px);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.page nav span {
+  width: clamp(42px, 12vw, 60px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: 4px auto 8px;
+  justify-content: center;
+}
+.page nav [aria-pressed="true"] span {
+  outline: 1.5px solid #19191c;
+  outline-offset: 2px;
+}
+.page nav [aria-pressed="true"] {
+  font-weight: bold;
+}
+.shelf {
+  border-top: 1px solid #e7e7e8;
+  padding-bottom: 33px;
+}
+.bar {
+  margin: 18px 0 15px;
+  justify-content: space-between;
+}
+.page h2 {
+  font: bold clamp(20px, 5vw, 29px) Arial;
+  letter-spacing: -0.75px;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.bar button {
+  color: #616168;
+  font-size: 13px;
+  gap: 2px;
+  padding: 8px 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 12px;
+}
+.grid a > div {
+  aspect-ratio: 1.56;
+  border-radius: 13px;
+  overflow: hidden;
+}
+.grid strong {
+  display: block;
+  font: bold clamp(15px, 4vw, 19px)/1.22 Arial;
+  letter-spacing: -0.32px;
+  overflow-wrap: anywhere;
+  margin: 9px 0 4px;
+}
+.grid a:hover strong {
+  text-decoration: underline;
+}
+.page small {
+  font-size: 12px;
+  color: #63636b;
+}
+.page footer {
+  border-top: 1px solid #ddd;
+  padding: 24px 0;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: #585660;
+  font-size: 13px;
+}
+.page footer p {
+  width: 100%;
+  margin: 0;
+}
+@media (min-width: 700px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px 20px;
+  }
+  .page nav {
+    max-width: 760px;
+    margin: auto;
+    padding: 20px 0 35px;
+  }
+  .hero > span {
+    font-size: 17px;
+    padding: 12px 23px;
+    margin-top: 23px;
+  }
+  .bar {
+    margin: 23px 0;
+  }
+}

@@ -1,0 +1,35 @@
+.cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  background: #f4edf2 center/200% 200% no-repeat;
+}
+.cover[data-cover^="1"]:is(
+    [data-cover="16"],
+    [data-cover="17"],
+    [data-cover="18"],
+    [data-cover="19"]
+  )::after,
+.cover[data-cover="20"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url(/hall/covers.png);
+  background-repeat: no-repeat;
+  background-size: max(103cqw, 256cqh) auto;
+  background-position: 49% 0;
+}
+.cover:is([data-cover="17"], [data-cover="18"])::after {
+  background-size: max(202cqw, 362cqh) auto !important;
+  background-position: 0 calc(50% - max(7.6cqw, 13.6cqh)) !important;
+}
+.cover:is([data-cover="19"], [data-cover="20"])::after {
+  background-size: max(202cqw, 316cqh) auto !important;
+  background-position: 0 100% !important;
+}
+.cover:is([data-cover="18"], [data-cover="20"])::after {
+  background-position-x: 100% !important;
+}

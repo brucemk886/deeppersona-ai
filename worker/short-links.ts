@@ -1,6 +1,7 @@
 import { registerLinkClick } from './link-traffic';
 type LinkService = { fetch(request: Request): Promise<Response> };
 const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
+const allowedTargetPath = (pathname: string) => pathname === '/' || /^\/quiz\/[a-z0-9][a-z0-9_-]{0,99}$/.test(pathname);
 export async function routeShortLink(request: Request, service?: LinkService, db?: D1Database): Promise<Response | null> {
  const url = new URL(request.url);
  const compact = /^\/[1-9][a-z0-9]{4}$/.test(url.pathname);
@@ -18,7 +19,7 @@ export async function routeShortLink(request: Request, service?: LinkService, db
   if (result.status === 404) return new Response('Link not found', { status: 404, headers });
   const location = result.headers.get('location');
   const target = location ? new URL(location) : null;
-  if (result.status !== 302 || target?.origin !== 'https://deeppersonaai.com' || target.pathname !== '/' || target.username || target.password) throw new Error('Invalid redirect');
+  if (result.status !== 302 || target?.origin !== 'https://deeppersonaai.com' || !allowedTargetPath(target.pathname) || target.username || target.password) throw new Error('Invalid redirect');
   // Always record the original immutable code, so both URLs share one funnel.
   const code = result.headers.get('X-Factory-Link-Code') || (!compact ? url.pathname.slice(4) : '');
   if (!/^[a-f0-9]{10}$/.test(code)) throw new Error('Invalid link identity');

@@ -72,6 +72,7 @@ export function AstroQuiz() {
   const [dob, setDob] = useState<{ y: number; m: number; d: number } | null>(null);
   const [dobDraft, setDobDraft] = useState({ y: "", m: "", d: "" });
   const [email, setEmail] = useState("");
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [pop, setPop] = useState<string | null>(null);
   const [report, setReport] = useState<{ id: string; reading: PublicReading } | null>(null);
@@ -142,7 +143,7 @@ export function AstroQuiz() {
     for (const key of Object.keys(all)) if (!questionApplies(key, answers.someone)) delete all[key];
     const response = await fetch("/api/astro/submit", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: current.id, email, source: current.attribution.source, campaign: current.attribution.campaign, dob, answers: all }),
+      body: JSON.stringify({ sessionId: current.id, email, marketingConsent, source: current.attribution.source, campaign: current.attribution.campaign, dob, answers: all }),
     });
     const body = await response.json() as { reportId?: string; reading?: PublicReading; error?: string };
     if (!response.ok || !body.reportId || !body.reading) throw new Error(body.error || "We couldn't create your reading. Please try again.");
@@ -196,9 +197,11 @@ export function AstroQuiz() {
       </>);
       break;
     case "dob": {
-      const yNow = new Date().getFullYear();
+      const now = new Date();
+      const yNow = now.getUTCFullYear();
       const y = Number(dobDraft.y), m = Number(dobDraft.m), d = Number(dobDraft.d);
       const valid = Boolean(dobDraft.y && dobDraft.m && dobDraft.d) && isValidDate(y, m, d);
+      const adult = valid && Date.UTC(y+18,m-1,d) <= now.getTime();
       view = (<>
         <h2>What&apos;s your date of birth?</h2><p className={s.sub}>{partner ? `Unlocks your Sun sign and your match with ${partner.name}.` : "Unlocks your Sun sign and your soulmate's sign."}</p>
         <div className={s.selects}>
@@ -209,12 +212,12 @@ export function AstroQuiz() {
             <option value="">Day</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
           </select>
           <select className={s.field} aria-label="Year" value={dobDraft.y} onChange={(e) => setDobDraft({ ...dobDraft, y: e.target.value })}>
-            <option value="">Year</option>{Array.from({ length: 87 }, (_, i) => <option key={i} value={yNow - 14 - i}>{yNow - 14 - i}</option>)}
+            <option value="">Year</option>{Array.from({ length: 83 }, (_, i) => <option key={i} value={yNow - 18 - i}>{yNow - 18 - i}</option>)}
           </select>
         </div>
         {dobDraft.y && dobDraft.m && dobDraft.d && !valid && <div className={s.err}>That date doesn&apos;t exist. Please check the day.</div>}
-        <div className={s.hint}>🔒 <span>Your data is private and only used to calculate your chart.</span></div>
-        <div className={s.cta}><button type="button" className={s.btn} disabled={!valid} onClick={() => {
+        <div className={s.hint}><span>You must be 18 or older. We save your birth date with your reading.</span></div>
+        <div className={s.cta}><button type="button" className={s.btn} disabled={!adult} onClick={() => {
           setDob({ y, m, d }); track("answer_selected", { questionId: "dob", optionLabel: sunSign(m, d).name, step }); flash("sun"); next();
         }}>Unlock my Sun sign</button></div>
       </>);
@@ -262,8 +265,9 @@ export function AstroQuiz() {
     case "email":
       view = (<>
         <h2>Last step: where should we send your reading?</h2>
-        <p className={s.sub}>Your {chart?.sun.name} love reading is almost ready. We&apos;ll email you a copy so you never lose it, plus a free weekly love forecast. Unsubscribe anytime.</p>
+        <p className={s.sub}>Your {chart?.sun.name} love reading is almost ready. Enter your email to save your reading. We send a private access link after purchase.</p>
         <input className={s.field} type="email" inputMode="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => { setEmail(e.target.value); setEmailError(""); }} />
+        <label className={s.sub} style={{display:"flex",gap:10,alignItems:"center",fontSize:14}}><input type="checkbox" checked={marketingConsent} onChange={e=>setMarketingConsent(e.target.checked)}/> Email me occasional love forecasts. Optional, unsubscribe anytime.</label>
         <div className={s.err}>{emailError}</div>
         <div className={s.hint}>🔒 <span>We respect your privacy. No spam. See our <a href="/privacy" style={{ color: "inherit" }}>privacy policy</a>.</span></div>
         <div className={s.cta}><button type="button" className={s.btn} onClick={() => {

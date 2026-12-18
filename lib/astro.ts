@@ -439,7 +439,8 @@ export function parseAstroInput(raw: unknown, now = new Date()): { ok: true; val
   const dob = body.dob as { y?: unknown; m?: unknown; d?: unknown } | undefined;
   const y = Number(dob?.y), m = Number(dob?.m), d = Number(dob?.d);
   const year = now.getUTCFullYear();
-  if (!isValidDate(y, m, d) || y < year - 100 || y > year - 13) return fail("Please enter a valid date of birth.");
+  if (!isValidDate(y, m, d) || y < year - 100 || y > year) return fail("Please enter a valid date of birth.");
+  if (Date.UTC(y+18,m-1,d) > now.getTime()) return fail("You must be 18 or older.");
   if (!body.answers || typeof body.answers !== "object" || Array.isArray(body.answers)) return fail("Please complete the quiz first.");
   const source = body.answers as Record<string, unknown>;
   const answers: AstroAnswers = {};

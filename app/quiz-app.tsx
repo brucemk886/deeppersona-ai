@@ -537,7 +537,7 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
     if (!params.has('utm_source') && source.source !== 'direct') params.set('utm_source', source.source);
     if (content && !params.get('utm_content')) params.set('utm_content', content.replace(/[^a-zA-Z0-9._ -]/g, '').slice(0, 120));
     const query = params.size ? '?' + params.toString() : '';
-    return `/tests/${encodeURIComponent(test.id)}${query}`;
+    return `/quiz/${encodeURIComponent(test.id)}${query}`;
   }
 
   function prepareDetail(test: QuizTest) {
@@ -568,7 +568,7 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
       setRelationshipContext(relationship ?? null);
       setStage("quiz");
       const freshAttribution = currentAttribution();
-      window.history.replaceState({}, "", `/?test=${encodeURIComponent(test.id)}`);
+      window.history.replaceState({}, "", detailHref(test));
       const payload = {
         sessionId: nextSession,
         questionId: readyQuestions[0].id,
@@ -658,7 +658,7 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
   }
 
   function returnHome() {
-    if (initialReportId) { window.location.assign("/"); return; }
+    if (initialReportId || initialTestId) { window.location.assign("/"); return; }
     setStage("home");
     setSelectedTest(null);
     setQuestions([]);
@@ -690,6 +690,7 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
         sandbox={reportData.sandbox}
         status={reportData.status}
         submitting={submitting}
+        customReading={reportData.test.home?.reading}
         testTitle={reportData.test.title}
       />
     </main>
@@ -735,11 +736,11 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
           ) : null}
           <div className="detail-story">
             <span className="detail-category">{selectedTest.kicker}</span>
-            <p className="detail-count">{quizReady ? `${questionCount} ${textMode ? "questions" : "image choices"} · about 4 minutes` : "This older item bank has been removed"}</p>
+            <p className="detail-count">{quizReady ? `${questionCount} ${textMode ? questionCount===1?"question":"questions" : "image choices"} · about ${Math.ceil(questionCount/5)} ${questionCount<=5?"minute":"minutes"}` : "This older item bank has been removed"}</p>
             <h1>{quizReady ? detailPrompt : "This quiz is being prepared."}</h1>
             <p className="detail-intro">{quizReady ? (textMode ? selectedTest.description : "There is no right answer. Pick the scene that matches your first move when closeness feels uncertain.") : "The previous question set is no longer offered. Start the free attachment quiz when you are ready."}</p>
             <p className="service-context">For entertainment and self-reflection, not diagnosis or treatment. <Link href="/disclaimer">Read the limitations</Link></p>
-            {quizReady ? <div className="detail-reveal"><span>YOUR FREE RESULT INCLUDES</span><div>{detailQuestions.some(q => isFixedQuestion(q.id)) ? <><p>Your attachment tendency, the choices behind it, and the behaviors you may recognize in your relationships.</p><p>14 questions explore your reactions. Six optional context questions explore relationships and earlier experiences. Enter your email to save and view your free result.</p><p>The optional complete reading (USD {(selectedTest.reportPriceCents / 100).toFixed(2)}) explores relationship risks and possible formation clues from your answers. One payment; no second upgrade.</p></> : detailQuestions.some(q => isLaunchQuestion(q.id)) ? <><p>Your response pattern, with examples from your own answers and one useful next step.</p><p>Enter your email at the end to save and view the free summary.</p><p>The optional complete report (USD {(selectedTest.reportPriceCents / 100).toFixed(2)}) includes three conversation tools and a review of all your answers. One payment; no second upgrade.</p></> : <><p>A primary style label and anxiety × avoidance map.</p><p>A short preview of this style’s romantic patterns.</p><p>The longer report is optional.</p></>}</div></div> : null}
+            {quizReady ? <div className="detail-reveal"><span>YOUR FREE RESULT INCLUDES</span><div>{selectedTest.id!==ATTACHMENT_TEST_ID ? <p>Your selected answers and a summary of your choices.</p> : detailQuestions.some(q => isFixedQuestion(q.id)) ? <><p>Your attachment tendency, the choices behind it, and the behaviors you may recognize in your relationships.</p><p>14 questions explore your reactions. Six optional context questions explore relationships and earlier experiences. Enter your email to save and view your free result.</p><p>The optional complete reading (USD {(selectedTest.reportPriceCents / 100).toFixed(2)}) explores relationship risks and possible formation clues from your answers. One payment; no second upgrade.</p></> : detailQuestions.some(q => isLaunchQuestion(q.id)) ? <><p>Your response pattern, with examples from your own answers and one useful next step.</p><p>Enter your email at the end to save and view the free summary.</p><p>The optional complete report (USD {(selectedTest.reportPriceCents / 100).toFixed(2)}) includes three conversation tools and a review of all your answers. One payment; no second upgrade.</p></> : <><p>A primary style label and anxiety × avoidance map.</p><p>A short preview of this style’s romantic patterns.</p><p>The longer report is optional.</p></>}</div></div> : null}
             <button className="primary-button detail-cta" disabled={!quizReady || loadingTest === selectedTest.id} onClick={() => void startTest(selectedTest)}>{!quizReady ? "Quiz items coming next" : loadingTest === selectedTest.id ? "Opening…" : "Start the free quiz"} <span aria-hidden="true">→</span></button>
             <div className="detail-assurance"><span>{textMode ? "Free first-reaction quiz" : "Free visual test"}</span><i /> <span>Private by design</span>{selectedTest.reportPriceCents > 0 ? <><i /> <span>Optional report: USD {(selectedTest.reportPriceCents / 100).toFixed(2)}</span></> : null}</div>
             {selectedTest.reportPriceCents > 0 ? <p className="detail-purchase-note">The type is free. A longer reading is a one-time optional payment. No subscription.</p> : null}
@@ -816,8 +817,8 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
           <div className="result-teaser"><span className="result-seal">Choices complete</span><div className="blurred-result"><span>{selectedTest.title}</span><h2>{preview.title}</h2><p>{preview.summary}</p></div></div>
           <form className="email-form" onSubmit={unlockResult}>
             <span className="pill">{normalizePresentationMode(selectedTest.presentationMode) === "text" ? "Your choices are complete" : "Your visual choices are complete"}</span>
-            <h1>See your relationship patterns.</h1>
-            <p>{normalizePresentationMode(selectedTest.presentationMode) === "text"
+            <h1>{selectedTest.id===ATTACHMENT_TEST_ID ? "See your relationship patterns." : "See your results."}</h1>
+            <p>{selectedTest.id!==ATTACHMENT_TEST_ID ? "Enter your email to save and view your results." : normalizePresentationMode(selectedTest.presentationMode) === "text"
               ? "You have completed the questions. Enter your email to save your result and see your free summary. A longer reading of your romantic patterns is optional."
               : "You have completed the image choices. Enter your email to save your result and see your free summary. A longer written report with five themes and an interpretation of each selected image is optional."}</p>
             <label htmlFor="email">Email address</label>
@@ -853,6 +854,18 @@ export function QuizApp({ initialTests, initialTestId, initialQuestions, initial
   if (reportData?.unlocked && deepResult?.fixedReport) return <main className="result-shell ap-result-shell"><SiteNav active="quiz" /><FixedFullReport report={deepResult.fixedReport} /><SiteFooter /></main>;
   if (reportData?.unlocked && deepResult?.launchReport) return <main className="result-shell ap-result-shell"><SiteNav active="quiz" /><LaunchFullReport report={deepResult.launchReport} /><SiteFooter /></main>;
 
+  if (reportData?.unlocked && reportData.test.home?.reading && deepResult) return (
+    <main className="result-shell ap-result-shell">
+      <SiteNav active="quiz" />
+      <article className="result-card result-card-expanded ap-paid">
+        <header className="ap-hero"><p className="ap-kicker">Your results</p><h1>{reportData.test.title}</h1></header>
+        {deepResult.modules?.map((m,i)=><section className="ap-section" key={i}>
+          <h2>{m.title}</h2><strong>{m.explanation}</strong><p style={{whiteSpace:"pre-line"}}>{m.reflection}</p>
+        </section>)}
+        <Link className="primary-button" href="/">Explore more quizzes</Link>
+      </article><SiteFooter/>
+    </main>
+  );
   const paidCopy = deepResult ? paidAttachmentCopy(deepResult, Boolean(reportData?.deepUnlocked)) : null;
 
   return (

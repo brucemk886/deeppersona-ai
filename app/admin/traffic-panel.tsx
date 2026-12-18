@@ -11,6 +11,7 @@ import {
 type Counts = { started:number; finished:number; submitted:number; checkout:number; paid:number };
 export type TrafficData = {
   updatedAt:string; range?:AdminStatsRange; anonymous:{pageviews:number}; operations:Counts & {emails:number};
+  quizzes?:{test_id:string;title:string;sessions:number;starts:number;answered:number;finished:number;submitted:number;views:number;checkout:number;paid:number}[];
   days:{day:string;started:number;finished:number}[];
   sources:(Counts & {source:string;campaign:string;medium:string;content:string})[];
   editions?:{edition:string;started:number;finished:number;submitted:number;result_viewed:number;checkout_clicked:number;paid:number;paid_opened:number}[];
@@ -36,7 +37,7 @@ export default function TrafficPanel({
 }) {
   const [questionEdition, setQuestionEdition] = useState('all');
   if (!data) return <p>正在读取流量数据…</p>;
-  const steps:[string,number][]=[['开始测试',data.operations.started],['完成答题',data.operations.finished],['提交邮箱',data.operations.submitted],['收银台已创建',data.operations.checkout],['付款成功',data.operations.paid]];
+  const steps:[string,number][]=[['测试会话',data.operations.started],['完成答题',data.operations.finished],['提交邮箱',data.operations.submitted],['收银台已创建',data.operations.checkout],['付款成功',data.operations.paid]];
   const max=Math.max(1,...data.days.map(d=>d.started));
   const hourly = isHourlyAdminStatsRange(range);
   return <>
@@ -64,7 +65,15 @@ export default function TrafficPanel({
       </div>
     </div>
     <p className="email-guidance">访问次数为页面浏览次数，刷新也计数，不是独立人数；历史访问无法补回。上方测试与订单统计排除已标记测试、沙盒及内部预览；版本转化表保留沙盒中的页面行为用于验收，成交仍只计算正式订单。邮箱软删除不改变历史转化。</p>
-    <section className="metric-grid four">{[['访问次数',data.anonymous.pageviews],['开始测试',data.operations.started],['完成测试',data.operations.finished],['付款成功',data.operations.paid]].map(([label,value])=><div className="admin-card" key={label}><p>{label}</p><h2>{value}</h2><small>{rangeLabel}</small></div>)}</section>
+    <section className="metric-grid four">{[['访问次数',data.anonymous.pageviews],['测试会话',data.operations.started],['完成测试',data.operations.finished],['付款成功',data.operations.paid]].map(([label,value])=><div className="admin-card" key={label}><p>{label}</p><h2>{value}</h2><small>{rangeLabel}</small></div>)}</section>
+    <section className="admin-card"><h2>各测试转化</h2>
+      <p>按会话去重。开始取自 quiz_started，作答取自 answer_selected，收银台取自正式订单。各阶段独立统计。</p>
+      <div className="table-scroll"><table className="lead-table-cn"><thead><tr>
+        {['测试','会话','开始','至少答一题','答完','提交邮箱','查看结果','收银台','付款','付款 / 开始'].map(t=><th key={t}>{t}</th>)}
+      </tr></thead><tbody>{data.quizzes?.map(q=><tr key={q.test_id}><td>{q.title}</td>
+        {[q.sessions,q.starts,q.answered,q.finished,q.submitted,q.views,q.checkout,q.paid,rate(q.paid,q.starts)].map((v,i)=><td key={i}>{v}</td>)}
+      </tr>)}</tbody></table></div>
+    </section>
     <section className="admin-card"><h2>测试到付款</h2><p>按测试开始日期统计，重做算一次新测试；含免费测试，退款不抹除成交记录。当前区间：{rangeLabel}。</p><div className="table-scroll"><table className="lead-table-cn"><thead><tr><th>阶段</th><th>测试会话数</th><th>较上一步</th></tr></thead><tbody>{steps.map(([name,value],i)=><tr key={name}><td>{name}</td><td>{value}</td><td>{i?rate(value,steps[i-1][1]):'—'}</td></tr>)}</tbody></table></div></section>
     <section className="admin-card"><h2>{hourly ? "各时段测试会话与完成情况" : "每日测试会话与完成情况"}</h2><div className={`order-trend${hourly ? " hourly" : ""}`}>{data.days.map(d=><div className="order-trend-day" key={d.day} title={`${d.day}：开始 ${d.started}，完成 ${d.finished}`}><strong>{d.started}</strong><div className="order-trend-track"><span style={{height:`${d.started/max*100}%`}} /></div><small>{formatTrafficDay(d.day, range)}</small><p>完成 {d.finished}</p></div>)}</div></section>
     <section className="admin-card"><h2>来源、账号与视频活动</h2><p>推广链接使用 utm_source、utm_campaign、utm_medium、utm_content。建议 campaign 填账号代号、content 填视频代号，不要放邮箱等个人信息。unknown 表示历史来源无法确定。</p><div className="table-scroll"><table className="lead-table-cn"><thead><tr>{['来源','活动 / 账号','媒介','内容 / 视频','开始','完成','邮箱提交','收银台','成交'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{data.sources.map((r,i)=><tr key={i}>{[r.source,r.campaign||'—',r.medium||'—',r.content||'—',r.started,r.finished,r.submitted,r.checkout,r.paid].map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div></section>

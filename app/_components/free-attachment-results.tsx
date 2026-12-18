@@ -32,6 +32,7 @@ export function FreeAttachmentResults({
   result,
   preview,
   testTitle,
+  customReading,
   amountCents,
   sandbox,
   checkoutReady,
@@ -46,6 +47,7 @@ export function FreeAttachmentResults({
   result: ResultProfile;
   preview: NonNullable<ReportResponse["preview"]>;
   testTitle: string;
+  customReading?: boolean;
   amountCents: number;
   sandbox: boolean;
   checkoutReady: boolean;
@@ -89,7 +91,7 @@ export function FreeAttachmentResults({
   }
   return (
     <article className={`ap-results ${preview.launchOverview ? "launch-free" : ""}`}>
-      {preview.launchOverview ? <><LaunchSummary overview={preview.launchOverview} offerPrice={amountCents === 0 ? "Free" : price} /><LaunchOffer overview={preview.launchOverview} /></> : <>
+      {customReading ? <header className="ap-hero"><p className="ap-kicker">Your answers</p><h1>{testTitle}</h1><p>{result.summary}</p><p>Unlock a personal interpretation of each choice.</p></header> : preview.launchOverview ? <><LaunchSummary overview={preview.launchOverview} offerPrice={amountCents === 0 ? "Free" : price} /><LaunchOffer overview={preview.launchOverview} /></> : <>
       <header className="ap-hero">
         <p className="ap-kicker">{testTitle}</p>
         <h1>{title}</h1>

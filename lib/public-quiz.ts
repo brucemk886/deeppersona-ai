@@ -32,5 +32,5 @@ export function publicQuestion(question: QuizQuestion): QuizQuestion {
 
 // Only managed storage/admin reads retain the paid interpretation.
 export function managedOption(option: Partial<QuizOption>, index=0): QuizOption {
-  return { ...catalogOption(option,index), ...(option.fixed ? {fixed: option.fixed} : {}) };
+  return { ...catalogOption(option,index), ...(option.interpretation ? {interpretation:option.interpretation} : {}), ...(option.fixed ? {fixed: option.fixed} : {}) };
 }

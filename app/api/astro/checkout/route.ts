@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const refundPolicy = await orderRefundPolicy(order.id);
     const metadata = { order_id: order.id, report_id: report.id, test_id: ASTRO_TEST_ID, plan, refund_policy: refundPolicy };
     const session = await stripe.checkout.sessions.create({
-      mode: "payment", payment_method_types: ["card"], customer_email: report.email,
+      mode: "payment", customer_email: report.email,
       client_reference_id: order.id, metadata, payment_intent_data: { metadata },
       custom_text: { submit: { message: refundPolicy === LEGACY_REFUND_POLICY
         ? "This order retains our original 14-day refund request policy. Details: https://deeppersonaai.com/refunds/legacy-2026-09"

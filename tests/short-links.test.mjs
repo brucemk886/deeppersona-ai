@@ -58,3 +58,41 @@ test('random five-character paths use the canonical code for both old and new vi
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM traffic_link_clicks').get().n,2);
  }finally{sqlite.close();}
 });
+
+test('short links allow direct /quiz/<slug> destinations while still blocking unsafe paths',async()=>{
+ const sqlite=new DatabaseSync(':memory:');
+ const db={prepare(sql){return{args:[],bind(...args){return{...this,args};},async run(){return sqlite.prepare(sql).run(...this.args);},async all(){return{results:sqlite.prepare(sql).all(...this.args)};}};},async batch(items){return Promise.all(items.map(item=>item.all()));}};
+ const quizTarget='https://deeppersonaai.com/quiz/attachment-style?utm_source=tiktok&utm_medium=bio&utm_campaign=factory-a';
+ const service={async fetch(){return new Response(null,{status:302,headers:{Location:quizTarget,'X-Factory-Link-Code':'123456abcd'}});}};
+ try{
+  for(const path of ['/7k3m9','/go/123456abcd']){
+   const response=await routeShortLink(new Request('https://deeppersonaai.com'+path,{headers:{'user-agent':'Mozilla/5.0'}}),service,db);
+   assert.equal(response.status,302);
+   const dest=new URL(response.headers.get('location'));
+   assert.equal(dest.origin,'https://deeppersonaai.com');
+   assert.equal(dest.pathname,'/quiz/attachment-style');
+   assert.equal(dest.searchParams.get('utm_campaign'),'factory-a');
+   assert.ok(dest.searchParams.get('lf_click'));
+  }
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM traffic_link_clicks WHERE excluded=0').get().n,2);
+  for(const bad of [
+   'https://deeppersonaai.com/admin',
+   'https://deeppersonaai.com/api/checkout',
+   'https://deeppersonaai.com/reports/abc',
+   'https://deeppersonaai.com/quiz/',
+   'https://deeppersonaai.com/quiz/attachment-style/',
+   'https://deeppersonaai.com/quiz/attachment-style/extra',
+   'https://deeppersonaai.com/quiz/../admin',
+   'https://deeppersonaai.com/quiz/UPPER',
+   'https://deeppersonaai.com/quiz/-leading-dash',
+   'https://deeppersonaai.com/go/123456abcd',
+   'https://deeppersonaai.com/7k3m9',
+  ]){
+   const broken={async fetch(){return new Response(null,{status:302,headers:{Location:bad,'X-Factory-Link-Code':'123456abcd'}});}};
+   const response=await routeShortLink(new Request('https://deeppersonaai.com/7k3m9',{headers:{'user-agent':'Mozilla/5.0'}}),broken,db);
+   assert.equal(response.status,503,bad);
+   assert.equal(response.headers.get('location'),null,bad);
+  }
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM traffic_link_clicks').get().n,2);
+ }finally{sqlite.close();}
+});

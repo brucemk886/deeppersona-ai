@@ -43,7 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const response: ReportResponse = {
       id: report.id, unlocked, deepUnlocked, status: report.free ? "free" : order?.status ?? "unpaid",
       amountCents: report.free ? 0 : order?.amount_cents ?? await currentPrice(report),
-      deepAmountCents: (snapshot.deepResult.launchReport || snapshot.deepResult.fixedReport) ? 0 : currentDeepPrice(),
+      deepAmountCents: (snapshot.test.home?.reading || snapshot.deepResult.launchReport || snapshot.deepResult.fixedReport) ? 0 : currentDeepPrice(),
       deepStatus: deep?.status,
       currency: "usd",
       sandbox: config.sandbox, checkoutReady: config.ready && await matchingEnvironment(order), paymentProvider: config.provider, test: snapshot.test,

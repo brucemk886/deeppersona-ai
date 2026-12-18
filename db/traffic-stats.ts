@@ -44,7 +44,7 @@ export async function getTrafficStats(rangeInput?: string | null) {
     WHERE ${sessionFilter} AND ${sessionPredicate})`;
   const base = cohort(productionSession);
   const editionBase = cohort(behavioralSession);
-  const [operations, sources, daily, questions, anonymous, editions] = await Promise.all([
+  const [operations, sources, daily, questions, anonymous, editions, quizzes] = await Promise.all([
     db.prepare(`${base} SELECT COUNT(*) AS started, COALESCE(SUM(finished),0) AS finished, COALESCE(SUM(submitted),0) AS submitted, COUNT(DISTINCT CASE WHEN submitted=1 THEN lower(email) END) AS emails, COALESCE(SUM(checkout),0) AS checkout, COALESCE(SUM(paid),0) AS paid FROM cohort`).first(),
     db.prepare(`${base} SELECT acquisition AS source, campaign_label AS campaign, medium, content, COUNT(*) AS started, SUM(finished) AS finished, SUM(submitted) AS submitted, SUM(checkout) AS checkout, SUM(paid) AS paid FROM cohort GROUP BY acquisition,campaign_label,medium,content ORDER BY started DESC`).all(),
     db.prepare(`${base} SELECT ${dayExpr} AS day, COUNT(*) AS started, COALESCE(SUM(finished),0) AS finished FROM cohort GROUP BY day`).all<{day:string;started:number;finished:number}>(),
@@ -52,6 +52,12 @@ export async function getTrafficStats(rangeInput?: string | null) {
       SELECT p.test_id,p.question_id,COALESCE(t.title,p.test_id) AS test_title,COALESCE(q.prompt,p.question_id) AS prompt,COUNT(*) AS reached,SUM(answered) AS answered FROM per_question p LEFT JOIN quiz_questions q ON q.id=p.question_id LEFT JOIN quiz_tests t ON t.id=p.test_id GROUP BY p.test_id,p.question_id ORDER BY p.test_id,q.position`).all(),
     db.prepare(`SELECT COUNT(*) AS pageviews FROM traffic_anonymous_pages WHERE ${pagePredicate}`).first<{ pageviews: number }>(),
     db.prepare(`${editionBase} SELECT edition, COUNT(*) AS started, SUM(finished) AS finished, SUM(submitted) AS submitted, SUM(result_viewed) AS result_viewed, SUM(checkout_clicked) AS checkout_clicked, SUM(paid) AS paid, SUM(paid_opened) AS paid_opened FROM cohort GROUP BY edition ORDER BY edition`).all(),
+    db.prepare(`${base} SELECT c.test_id, COALESCE(t.title,c.test_id,'Unknown') AS title, COUNT(*) AS sessions,
+      SUM(EXISTS(SELECT 1 FROM quiz_events e WHERE e.session_id=c.id AND e.event_name='quiz_started')) AS starts,
+      SUM(EXISTS(SELECT 1 FROM quiz_events e WHERE e.session_id=c.id AND e.event_name='answer_selected')) AS answered,
+      SUM(c.finished) AS finished, SUM(c.submitted) AS submitted, SUM(c.result_viewed) AS views,
+      SUM(c.checkout) AS checkout, SUM(c.paid) AS paid FROM cohort c LEFT JOIN quiz_tests t ON t.id=c.test_id
+      GROUP BY c.test_id ORDER BY sessions DESC`).all(),
   ]);
   const days = completeAdminStatsSeries(range, daily.results.map((row) => ({
     day: row.day,
@@ -63,5 +69,5 @@ export async function getTrafficStats(rangeInput?: string | null) {
   const questionRows = (questions.results as { test_id: string | null; question_id: string; test_title: string; prompt: string }[]).map((row) =>
     row.test_id === ASTRO_TEST_ID ? { ...row, test_title: row.test_title === ASTRO_TEST_ID ? '星座测试（首页）' : row.test_title, prompt: row.prompt === row.question_id ? astroQuestionPrompt(row.question_id) ?? row.prompt : row.prompt } : row);
   questionRows.sort((x, y) => (x.test_id === ASTRO_TEST_ID && y.test_id === ASTRO_TEST_ID ? astroOrder(x.question_id) - astroOrder(y.question_id) : 0));
-  return { updatedAt: new Date().toISOString(), range, anonymous, operations, sources: sources.results, editions: editions.results, days, questions: questionRows };
+  return { quizzes: quizzes.results, updatedAt: new Date().toISOString(), range, anonymous, operations, sources: sources.results, editions: editions.results, days, questions: questionRows };
 }

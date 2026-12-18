@@ -45,7 +45,7 @@ function cleanParameters(parameters: GoogleAnalyticsParameters) {
 
 export function analyticsPagePath(pathname: string) {
   if (/^\/(reports|admin|recover|api)(\/|$)/.test(pathname)) return null;
-  if (pathname.startsWith('/tests/')) return '/tests';
+  if (pathname.startsWith('/tests/') || pathname.startsWith('/quiz/')) return '/tests';
   if (pathname.startsWith('/insights/')) return '/insights';
   if (pathname === '/blog' || pathname.startsWith('/blog/')) return '/blog';
   return ['/', '/privacy', '/terms', '/refunds', '/contact', '/disclaimer'].includes(pathname) ? pathname : '/other';
@@ -59,7 +59,9 @@ function pageParameters() {
 
 function ensureGtag() {
   window.dataLayer ??= [];
-  window.gtag ??= function (..._args: unknown[]) {
+  window.gtag ??= function () {
+    // gtag processes command tuples as Arguments objects.
+    // eslint-disable-next-line prefer-rest-params
     window.dataLayer?.push(arguments);
   };
 }

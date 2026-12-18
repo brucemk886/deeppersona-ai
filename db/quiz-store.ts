@@ -72,6 +72,7 @@ type QuestionRow = {
 };
 
 type TestRow = {
+  home_json?: string | null;
   accent: string;
   active: number;
   cover_atlas_path: string;
@@ -121,6 +122,7 @@ export function getD1(): D1Database {
 async function createSchema(): Promise<void> {
   const db = getD1();
   await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS quiz_home_covers (test_id TEXT PRIMARY KEY, image_id TEXT NOT NULL UNIQUE, bytes BLOB NOT NULL)"),
     db.prepare(`CREATE TABLE IF NOT EXISTS quiz_catalog_state (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       seed_defaults INTEGER NOT NULL DEFAULT 0
@@ -242,6 +244,9 @@ async function createSchema(): Promise<void> {
   await db.prepare("ALTER TABLE quiz_tests ADD COLUMN presentation_mode TEXT NOT NULL DEFAULT 'image'").run().catch((error: unknown) => {
     if (!(error instanceof Error) || !/duplicate column name/i.test(error.message)) throw error;
   });
+  await db.prepare("ALTER TABLE quiz_tests ADD COLUMN home_json TEXT").run().catch((error: unknown) => {
+    if (!(error instanceof Error) || !/duplicate column name/i.test(error.message)) throw error;
+  });
   await db.prepare("ALTER TABLE quiz_sessions ADD COLUMN profile_id TEXT").run().catch((error: unknown) => {
     if (!(error instanceof Error) || !/duplicate column name/i.test(error.message)) throw error;
   });
@@ -299,6 +304,7 @@ function rowToTest(row: TestRow): QuizTest {
     kicker: row.kicker,
     description: row.description,
     coverAtlasPath: row.cover_atlas_path,
+    home: row.home_json ? JSON.parse(row.home_json) : undefined,
     accent: row.accent,
     results: JSON.parse(row.results_json) as Record<TraitKey, ResultProfile>,
     position: row.position,
@@ -369,6 +375,10 @@ async function initializeCatalog(): Promise<void> {
         WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`)
         .bind(test.id, test.title, test.kicker, test.description, test.coverAtlasPath, test.accent, JSON.stringify(test.results ?? {}), test.position, test.active ? 1 : 0, test.featured ? 1 : 0, test.reportPriceCents, normalizePresentationMode(test.presentationMode)),
     ),
+    db.prepare(`INSERT OR IGNORE INTO quiz_tests
+      (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
+      SELECT 'astro-reading','Are they into you?','Zodiac','Explore love and zodiac compatibility.','','{}',100,1,0,499,'text','{"category":"Zodiac","cover":16,"banner":true}'
+      WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
     ...defaultQuestions.map((question) =>
       db.prepare(`INSERT OR IGNORE INTO quiz_questions
         (id, test_id, kicker, prompt, atlas_path, options_json, position, active)
@@ -567,6 +577,7 @@ export async function deleteTest(id: string): Promise<void> {
   // Catalog deletion is atomic. Completed reports contain their own snapshots;
   // orders, reports, email delivery and answer records are deliberately retained.
   await getD1().batch([
+    getD1().prepare("DELETE FROM quiz_home_covers WHERE test_id = ?").bind(id),
     getD1().prepare("DELETE FROM quiz_questions WHERE test_id = ?").bind(id),
     getD1().prepare("DELETE FROM quiz_tests WHERE id = ?").bind(id),
   ]);

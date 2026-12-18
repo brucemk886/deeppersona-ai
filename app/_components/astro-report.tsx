@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ASTRO_TEST_ID, PLANS, type Access, type PlanId, type PublicReading } from "@/lib/astro";
 import s from "./astro.module.css";
@@ -35,7 +36,7 @@ export function AstroReport({ reportId, initialReading, track, embedded = false 
     let stopped = false;
     const params = new URLSearchParams(location.search);
     const paid = params.get("payment") === "success";
-    setConfirming(paid);
+    if(paid)queueMicrotask(()=>{if(!stopped)setConfirming(true)});
     const load = async (attempt: number): Promise<void> => {
       try {
         const response = await fetch(`/api/astro/report/${encodeURIComponent(reportId)}${paid ? "?sync=1" : ""}`, { cache: "no-store" });
@@ -243,7 +244,7 @@ export function AstroReport({ reportId, initialReading, track, embedded = false 
     <div className={s.root}>
       <div className={s.app}>
         <header className={s.header}>
-          <a className={s.back} href="/" aria-label="Home" style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>←</a>
+          <Link className={s.back} href="/" aria-label="Home" style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>←</Link>
           <div className={s.logo}>DEEPPERSONA ✦ ASTRO</div>
           <div className={s.count} />
         </header>

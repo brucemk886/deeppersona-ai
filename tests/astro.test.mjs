@@ -59,6 +59,8 @@ test("quiz is short: 12 questions with someone, 10 with no one", async () => {
 
 test("input parsing validates answers and conditional questions", () => {
   assert.equal(parseAstroInput(raw, now).ok, true);
+  assert.equal(parseAstroInput({...raw,dob:{y:2008,m:7,d:2}},new Date("2026-07-01T23:59:59Z")).ok,false);
+  assert.equal(parseAstroInput({...raw,dob:{y:2008,m:7,d:2}},new Date("2026-07-02T00:00:00Z")).ok,true);
   assert.equal(parseAstroInput({ ...raw, dob: { y: 1995, m: 2, d: 30 } }, now).ok, false);
   assert.equal(parseAstroInput({ ...raw, answers: { ...answers, their_attitude: "Rich" } }, now).ok, false);
   assert.equal(parseAstroInput({ ...raw, answers: { ...answers, fear: [] } }, now).ok, false);

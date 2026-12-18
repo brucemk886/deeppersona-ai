@@ -1,6 +1,7 @@
 import { listBlogPosts } from "@/db/blog-store";
 import { insightArticleCards, insightClusters } from "@/lib/insights-index";
-import { defaultTests } from "@/lib/quiz-content";
+import { listTests } from "@/db/quiz-store";
+import { available, quizPath } from "@/lib/hall";
 
 const SITE_URL = "https://deeppersonaai.com";
 
@@ -27,8 +28,8 @@ export async function GET() {
     { path: "/terms", changeFrequency: "yearly", priority: 0.2 },
     { path: "/refunds", changeFrequency: "yearly", priority: 0.2 },
     { path: "/disclaimer", changeFrequency: "yearly", priority: 0.2 },
-    ...defaultTests.filter((test) => test.active).map((test) => ({
-      path: `/tests/${test.id}`,
+    ...(await listTests()).filter(available).map((test) => ({
+      path: quizPath(test.id),
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),

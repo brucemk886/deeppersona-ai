@@ -17,6 +17,7 @@ export function showsOptionImages(
 }
 
 export type QuizOption = {
+  interpretation?: string;
   optionId?: string;
   fixed?: import("./attachment-fixed").FixedOption;
   readingFocus?: string;
@@ -77,6 +78,7 @@ export type ResultProfile = {
 };
 
 export type QuizTest = {
+  home?: { image?:string; reading?: boolean; category: string; cover: number; banner: boolean };
   id: string;
   title: string;
   kicker: string;

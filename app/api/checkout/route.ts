@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     };
     if (typeof body.reportId !== "string") throw new PaymentError("Choose a report first.");
     const report = await ownedReport(body.reportId, readProfileId(request), request);
+    if(report.test_id==="astro-reading") throw new PaymentError("Please use the checkout on your love reading.",409);
     const limiter = getRuntimeEnv().CHECKOUT_RATE_LIMIT;
     if (limiter && !(await limiter.limit({ key: `checkout:${report.profile_id}` })).success) {
       return new Response(JSON.stringify({ error: 'Too many checkout attempts. Please wait one minute and try again.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Retry-After': '60' } });
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     const deep = body.tier === "deep";
     const fixedReading = snapshotOf(report).deepResult.fixedReport;
     if (fixedReading && !hasUsefulFixedReading(fixedReading)) throw new PaymentError("There is not enough information for a paid report. Please retake the quiz when more situations apply.",409);
-    if (deep && (snapshotOf(report).deepResult.launchReport || snapshotOf(report).deepResult.fixedReport)) throw new PaymentError("This edition includes all report tools in one purchase. No separate upgrade is needed.", 409);
+    if (deep && (snapshotOf(report).test.home?.reading || snapshotOf(report).deepResult.launchReport || snapshotOf(report).deepResult.fixedReport)) throw new PaymentError("This edition includes all report tools in one purchase. No separate upgrade is needed.", 409);
     const basic = await reportOrder(report.id);
     const previous = deep ? await deepOrder(report.id) : basic;
     const config = await paymentConfig(previous);
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
     }
     const title = snapshotOf(report).test.title;
     const session = await stripe.checkout.sessions.create({
-      mode: "payment", payment_method_types: ["card"], customer_email: report.email,
+      mode: "payment", customer_email: report.email,
       client_reference_id: order.id, metadata: { order_id: order.id, refund_policy: refundPolicy, tier: deep ? "deep" : "basic" },
       payment_intent_data: { metadata: { order_id: order.id, refund_policy: refundPolicy, tier: deep ? "deep" : "basic" } },
       custom_text: { submit: { message: refundPolicy === LEGACY_REFUND_POLICY

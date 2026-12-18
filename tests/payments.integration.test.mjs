@@ -36,6 +36,7 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
         const s={id,object:'checkout.session',mode:'payment',status:'open',livemode:false,
           amount_total:Number(form.get('line_items[0][price_data][unit_amount]')),currency:form.get('line_items[0][price_data][currency]'),
           client_reference_id:form.get('client_reference_id'),metadata:{order_id:form.get('metadata[order_id]')},
+          payment_method_types:[...form.entries()].filter(([k])=>k.startsWith('payment_method_types')).map(([,v])=>v),
           payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id};
         sessions.set(id,s);keys.set(key,s);return Response.json(s);
       }
@@ -244,6 +245,7 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
       assert.equal(results[0].data.url, results[1].data.url);
       session = await getSession(results[0].data.url.split("/").at(-1));
       assert.equal(session.amount_total, 999);
+      assert.deepEqual(session.payment_method_types, [], "omits payment_method_types so Stripe dynamic payment methods (Link, Apple Pay, Google Pay) stay enabled");
       const other = await save(1299);
       const next = await checkout(other, 1299);
       assert.equal((await getSession(next.data.url.split("/").at(-1))).amount_total, 1299);
@@ -428,6 +430,38 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
       assert.equal(astro.checkout_clicked,1);
       assert.equal(astro.paid,0);
       assert.equal(astro.paid_opened,1);
+    });
+
+    await t.test("astro checkout omits payment_method_types so Stripe dynamic payment methods stay enabled", async () => {
+      const astroSubmit = await call("/api/astro/submit", {
+        body: {
+          sessionId: crypto.randomUUID(),
+          email: "qa-astro-checkout@deeppersonaai.com",
+          dob: { y: 1995, m: 7, d: 14 },
+          answers: {
+            gender: "Female",
+            drawn_to: "Men",
+            someone: "No one right now",
+            falls_for: ["A great sense of humor"],
+            fear: ["Being left"],
+            past: ["They weren't serious"],
+            when_like: "Read their messages again and again",
+            loved_how: "Chosen, with no doubt",
+            love_lang: ["Time together"],
+            loading_q34: "yes",
+          },
+        },
+      });
+      assert.equal(astroSubmit.status, 200, JSON.stringify(astroSubmit.data));
+      const astroCookie = astroSubmit.headers.get("set-cookie").split(";")[0];
+      const astroCheckout = await call("/api/astro/checkout", {
+        cookie: astroCookie,
+        body: { reportId: astroSubmit.data.reportId, plan: "basic" },
+      });
+      assert.equal(astroCheckout.status, 200, JSON.stringify(astroCheckout.data));
+      const astroSession = await getSession(astroCheckout.data.url.split("/").at(-1));
+      assert.equal(astroSession.amount_total, 499);
+      assert.deepEqual(astroSession.payment_method_types, [], "astro checkout omits payment_method_types for dynamic wallets/Link");
     });
 
     await t.test("checkout limits repeated requests per report owner without blocking another owner", async () => {

@@ -1,4 +1,5 @@
 "use client";
+import { HallPanel } from "./hall-panel";
 import FixedReportsPanel from "./fixed-reports-panel";
 import { FIXED_KEYS, FIXED_KIND_LABELS } from "@/lib/attachment-fixed";
 import { ASTRO_TEST_ID, PLANS, planForAmount } from "@/lib/astro";
@@ -21,7 +22,7 @@ import {
   type AdminStatsRange,
 } from "@/lib/admin-stats-range";
 
-type AdminSection = "fixed-reports" | "overview" | "tests" | "questions" | "blog" | "traffic" | "emails" | "email-records" | "payments" | "affiliates" | "settings";
+type AdminSection = "hall" | "fixed-reports" | "overview" | "tests" | "questions" | "blog" | "traffic" | "emails" | "email-records" | "payments" | "affiliates" | "settings";
 
 type Stats = {
   traffic: TrafficData;
@@ -56,6 +57,7 @@ type Stats = {
 
 const navigation: { id: AdminSection; icon: string; label: string }[] = [
   { id: "overview", icon: "概", label: "数据概览" },
+  { id: "hall", icon: "首", label: "首页管理" },
   { id: "payments", icon: "单", label: "订单" },
   { id: "tests", icon: "测", label: "测试管理" },
   { id: "questions", icon: "题", label: "题目管理" },
@@ -196,7 +198,7 @@ export function AdminDashboard({
         loadedModules += 1;
       }
       if (testsResult.status === "fulfilled") {
-        const nextTests = testsResult.value.tests ?? [];
+        const nextTests = (testsResult.value.tests ?? []).filter(t=>t.id!==ASTRO_TEST_ID);
         setTests(nextTests);
         setSelectedTestId((current) => nextTests.some((item) => item.id === current) ? current : nextTests[0]?.id || "");
         loadedModules += 1;
@@ -300,7 +302,7 @@ export function AdminDashboard({
     const question: QuizQuestion = {
       id,
       testId: selectedTestId,
-      kicker: "凭第一感觉选择",
+      kicker: tests.find(t=>t.id===selectedTestId)?.home?.reading ? "Choose one" : "凭第一感觉选择",
       prompt: "在这里填写新题目",
       atlasPath: tests.find((test) => test.id === selectedTestId)?.presentationMode === "text" ? "" : "/quiz/landscapes.png",
       position,
@@ -321,7 +323,7 @@ export function AdminDashboard({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(question),
       });
-      if (!response.ok) throw new Error("保存失败");
+      if (!response.ok) throw new Error((await response.json() as {error?:string}).error || "保存失败");
       showNotice(question.active ? "题目已保存，刷新前台即可查看（所属测试须已上线）" : "题目草稿已保存，前台不展示");
       await loadData(true);
     } catch (error) {
@@ -343,7 +345,7 @@ export function AdminDashboard({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(test),
       });
-      if (!response.ok) throw new Error("保存失败");
+      if (!response.ok) throw new Error((await response.json() as {error?:string}).error || "保存失败");
       showNotice(test.active ? "测试已保存并上线" : "测试草稿已保存");
       await loadData(true);
     } catch (error) {
@@ -570,6 +572,22 @@ export function AdminDashboard({
 
           {notice ? <div className="admin-toast" role="status">{notice}</div> : null}
 
+          {activeSection === "hall" && <HallPanel onSaved={changes=>{
+            const changed = changes.filter(c=>c.id!==ASTRO_TEST_ID);
+            setTests(prev=>{
+              const result=[...prev];
+              for(const c of changed){
+                const index=result.findIndex(t=>t.id===c.id);
+                const fields={id:c.id,title:c.title,position:c.position,active:c.active,featured:c.featured,home:{image:c.image,category:c.category,cover:c.cover,banner:c.banner,reading:index<0||result[index].home?.reading}};
+                if(index>=0)result[index]={...result[index],...fields};
+                else result.push({...fields,kicker:c.category,description:"Choose the answer that best describes you.",coverAtlasPath:"",accent:"#214c3c",reportPriceCents:0,presentationMode:"text",questionCount:1+(c.more?.length??0)});
+              }
+              return result.sort((a,b)=>a.position-b.position);
+            });
+            if(changed.some(c=>c.prompt))void fetchAdminJson<{questions:QuizQuestion[]}>("/api/questions?all=1")
+              .then(data=>setQuestions(prev=>[...prev,...data.questions.filter(q=>changed.some(c=>c.prompt&&c.id===q.testId)&&!prev.some(p=>p.id===q.id))]))
+              .catch(()=>showNotice("题目已保存，请刷新后查看"));
+          }}/>}
           {activeSection === "overview" ? (
             <Overview
               chartMax={chartMax}
@@ -586,7 +604,7 @@ export function AdminDashboard({
             />
           ) : null}
 
-          {activeSection === "questions" || activeSection === "tests" ? <div className="fixed-admin-note" style={{ marginBottom: 16 }}><strong>首页星座测试由代码管理</strong><p>星座测试（{ASTRO_TEST_ID}）的题目、价格（{(PLANS.basic.cents / 100).toFixed(2)} / {(PLANS.full.cents / 100).toFixed(2)} 美金）和报告文案写在代码 lib/astro.ts 里，这里的修改不会影响它。此处只管理旧版心理学测试。</p></div> : null}
+          {activeSection === "questions" || activeSection === "tests" ? <div className="fixed-admin-note" style={{ marginBottom: 16 }}><strong>星座测试使用专用流程</strong><p>星座测试（{ASTRO_TEST_ID}）的题目、价格（{(PLANS.basic.cents / 100).toFixed(2)} / {(PLANS.full.cents / 100).toFixed(2)} 美金）和报告文案写在代码 lib/astro.ts 里，这里的修改不会影响它。星座首页标题、封面和推荐位请在「首页管理」编辑。</p></div> : null}
           {activeSection === "questions" ? (
             <QuestionManager
               addQuestion={addQuestion}
@@ -942,7 +960,7 @@ function TestManager({
               <label>前台展示方式<select value={test.presentationMode === "text" ? "text" : "image"} onChange={(event) => updateTest(test.id, { presentationMode: event.target.value === "text" ? "text" : "image" })}><option value="image">图片选项（四格卡片）</option><option value="text">纯文本选项（无图片）</option></select></label>
               <div className="field-row two"><label>封面拼图地址<input list="atlas-paths" value={test.coverAtlasPath} onChange={(event) => updateTest(test.id, { coverAtlasPath: event.target.value })} /></label><label>排序<input min="1" type="number" value={test.position} onChange={(event) => updateTest(test.id, { position: Number(event.target.value) })} /></label></div>
               <label>完整解析价格（USD，填 0 为免费且前台不展示价格）<input min="0" step="0.01" type="number" value={(test.reportPriceCents / 100).toFixed(2)} onChange={(event) => updateTest(test.id, { reportPriceCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)) })} /></label>
-              <label className="featured-checkbox"><input checked={test.featured} onChange={(event) => updateTest(test.id, { featured: event.target.checked })} type="checkbox" />设为首页主推测试</label>
+              <label className="featured-checkbox"><input checked={test.featured} onChange={(event) => updateTest(test.id, { featured: event.target.checked })} type="checkbox" />设为首页热门测试</label>
               <div className="catalog-editor-actions">
                 <button className="admin-ghost-button admin-delete-button" disabled={Boolean(deletingId || savingId)} onClick={() => void removeTest(test)} type="button">{deletingId === test.id ? "删除中…" : "删除测试"}</button>
                 <button className="admin-primary-button" disabled={Boolean(deletingId) || savingId === test.id} onClick={() => void saveTest(test)}>{savingId === test.id ? "保存中…" : "保存测试"}</button>
@@ -991,7 +1009,7 @@ function QuestionManager({
   updateQuestion: (id: string, next: Partial<QuizQuestion>) => void;
 }) {
   const [edition,setEdition]=useState("active");
-  const visibleQuestions=questions.filter(q=>edition==="all"||edition==="active"&&q.active||edition==="fixed"&&Boolean(q.reportConfig));
+  const visibleQuestions=questions.filter(q=>q.id.startsWith("question-") && !q.active || edition==="all"||edition==="active"&&q.active||edition==="fixed"&&Boolean(q.reportConfig));
   return (
     <>
       <div className="admin-page-heading question-heading-admin">
@@ -1038,6 +1056,7 @@ function QuestionManager({
                     <section key={optionIndex}>
                       <span>{String.fromCharCode(65 + optionIndex)}</span>
                       <label>选项标题<input value={option.label} onChange={(event) => updateOption(question.id, optionIndex, { label: event.target.value })} /></label>
+                      {tests.find(t=>t.id===selectedTestId)?.home?.reading && <label>选中后的报告解读（收费时必填）<textarea rows={4} maxLength={3000} value={option.interpretation??""} onChange={e=>updateOption(question.id,optionIndex,{interpretation:e.target.value})}/></label>}
                       {option.fixed ? <details className="fixed-option-editor"><summary>固定解析与预览</summary><small>选项 ID：{option.fixed.id} · 标签：{option.fixed.tag}</small><label>计分倾向<select value={option.styleKey??''} disabled={question.reportConfig?.kind!=='core'||option.fixed.tag==='skip'} onChange={e=>updateOption(question.id,optionIndex,{styleKey:e.target.value||undefined})}><option value="">不计分</option>{FIXED_KEYS.map(k=><option key={k} value={k}>{({anxious:'焦虑型',avoidant:'回避型',secure:'安全型',fearful:'恐惧回避型'})[k]}</option>)}</select></label><label>解读标题<input value={option.fixed.title} onChange={e=>updateOption(question.id,optionIndex,{fixed:{...option.fixed!,title:e.target.value}})}/></label><label>完整解读<textarea rows={5} value={option.fixed.reading} onChange={e=>updateOption(question.id,optionIndex,{fixed:{...option.fixed!,reading:e.target.value}})}/></label><label>免费悬念预览<textarea rows={3} value={option.fixed.preview} onChange={e=>updateOption(question.id,optionIndex,{fixed:{...option.fixed!,preview:e.target.value}})}/></label>{option.fixed.reviewZh?<small>初稿中文参考（前台以已保存英文为准）：{option.fixed.reviewZh.label}<br/>{option.fixed.reviewZh.reading}</small>:null}</details>:null}
                     </section>
                   ))}

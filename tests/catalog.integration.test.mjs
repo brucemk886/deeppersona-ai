@@ -59,7 +59,7 @@ test("admin catalog edits persist across public reads and fresh Worker isolates"
       const home = await editor.fetch(base + "/", { headers: { "accept-language": "zh-CN,zh;q=0.9" } });
       assert.equal(home.status, 200);
       const html = await home.text();
-      assert.match(html, /Your Cosmic Blueprint/);
+      assert.match(html, /Love, Personality/);
       assert.ok(!html.includes(first[0].prompt));
       assert.ok(!html.includes("短信显示"));
       assert.equal(first[0].options[0].meaning, "");

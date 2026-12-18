@@ -10,10 +10,10 @@ export const viewport: Viewport = {
   themeColor: "#0d0b24",
 };
 
-const TITLE = "DeepPersona AI — Your Cosmic Blueprint: Free Astrology Reading";
-const DESCRIPTION = "Discover your Sun sign, Moon sign and Life Path number in a 3-minute quiz. Get a free personality reading and an optional full reading on love, matches and career. For entertainment and self-reflection.";
-const SHARE_TITLE = "What do your Sun and Moon say about you?";
-const SHARE_DESCRIPTION = "Take the free 3-minute astrology quiz from DeepPersona AI. For entertainment and self-reflection.";
+const TITLE = "DeepPersona AI — Love, Personality & Zodiac Quizzes";
+const DESCRIPTION = "Explore relationships, personality and zodiac signs with free quizzes and optional paid readings.";
+const SHARE_TITLE = TITLE;
+const SHARE_DESCRIPTION = DESCRIPTION;
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();

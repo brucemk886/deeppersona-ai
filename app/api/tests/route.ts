@@ -1,6 +1,6 @@
 import { publicTest } from "@/lib/public-quiz";
 import { isAdminRequest } from "@/app/admin-auth";
-import { deleteTest, listTests, saveTest } from "@/db/quiz-store";
+import { deleteTest, listQuestions, listTests, saveTest } from "@/db/quiz-store";
 import { paymentError, requireSameOrigin } from "@/lib/payment-http";
 import { normalizePresentationMode, type QuizTest } from "@/lib/quiz";
 
@@ -30,7 +30,9 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  try { requireSameOrigin(request); } catch(error) { return paymentError(error); }
   const body = (await request.json()) as QuizTest;
+  if (body.id === 'astro-reading') return Response.json({error:'请使用首页管理。'},{status:409});
   if (!Number.isSafeInteger(body.reportPriceCents) || body.reportPriceCents < 0 ||
       (body.reportPriceCents > 0 && body.reportPriceCents < 50) || body.reportPriceCents > 99999999) {
     return Response.json({ error: "报告价格须为 0（免费），或至少 0.50 美元。" }, { status: 400 });
@@ -46,6 +48,11 @@ export async function PUT(request: Request) {
     Number.isFinite(body.position);
 
   if (!valid) return Response.json({ error: "Invalid test payload" }, { status: 400 });
+  if(body.reportPriceCents>0 && (await listTests(true)).find(t=>t.id===body.id)?.home?.reading){
+    const questions=(await listQuestions(body.id,true)).filter(q=>q.active);
+    if(!questions.length||questions.some(q=>q.options.some(o=>!o.interpretation?.trim())))
+      return Response.json({error:"设置价格前请在题目管理补齐所有上线选项的解读。"},{status:400});
+  }
   await saveTest({ ...body, presentationMode: normalizePresentationMode(body.presentationMode) });
   return Response.json({ ok: true });
 }

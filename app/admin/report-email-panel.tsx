@@ -55,7 +55,7 @@ export default function ReportEmailPanel() {
   }, [page, query, status]);
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal);
+    queueMicrotask(()=>{if(!controller.signal.aborted)void load(controller.signal)});
     const timer = setInterval(() => { if (!document.hidden) void load(controller.signal); }, 60 * 60 * 1000);
     return () => { controller.abort(); clearInterval(timer); };
   }, [load]);

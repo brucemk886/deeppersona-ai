@@ -1,4 +1,4 @@
-import { getD1, submitQuiz } from "@/db/quiz-store";
+import { getD1, listTests, submitQuiz } from "@/db/quiz-store";
 import { ensurePaymentSchema, type ReportRow } from "@/db/payment-store";
 import { validateEmailAddress } from "@/lib/email-validation";
 import { createProfileId, profileCookie, readProfileId } from "@/lib/profile-cookie";
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     requireSameOrigin(request);
     const raw = await request.text();
     if (raw.length > 8192) throw new PaymentError("Request too large.", 413);
-    const body = JSON.parse(raw) as { sessionId?: unknown; email?: unknown; source?: unknown; campaign?: unknown };
+    const body = JSON.parse(raw) as { sessionId?: unknown; email?: unknown; marketingConsent?: unknown; source?: unknown; campaign?: unknown };
     const email = validateEmailAddress(typeof body.email === "string" ? body.email : "");
     if (!email.valid) throw new PaymentError(email.message);
     if (typeof body.sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.sessionId)) throw new PaymentError("Please complete the quiz first.");
@@ -28,13 +28,13 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, reportId: existing.id, reading: projectReading(snapshot, "free") }, { headers });
     }
 
+    if (!(await listTests()).some(t=>t.id===ASTRO_TEST_ID)) throw new PaymentError("This quiz is unavailable.",404);
     // Signs are always recomputed on the server from the birth data.
     const snapshot = buildAstroSnapshot(parsed.value);
     const reportId = crypto.randomUUID();
     await submitQuiz({
       sessionId: body.sessionId, profileId, email: email.normalized,
-      // The email screen discloses the free weekly forecast with an unsubscribe option.
-      marketingConsent: true,
+      marketingConsent: body.marketingConsent === true,
       answers: snapshot.answerChoices, resultType: "choices", testId: ASTRO_TEST_ID,
       source: typeof body.source === "string" ? body.source.slice(0, 120) : undefined,
       campaign: typeof body.campaign === "string" ? body.campaign.slice(0, 160) : undefined,

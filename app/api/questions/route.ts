@@ -1,7 +1,7 @@
 import { fixedValidation, isFixedQuestion } from "@/lib/attachment-fixed";
 import { managedOption, publicQuestion } from "@/lib/public-quiz";
 import { isAdminRequest } from "@/app/admin-auth";
-import { deleteQuestion, listQuestions, saveQuestion } from "@/db/quiz-store";
+import { deleteQuestion, listQuestions, listTests, saveQuestion } from "@/db/quiz-store";
 import { type QuizQuestion } from "@/lib/quiz";
 import { paymentError, requireSameOrigin } from "@/lib/payment-http";
 
@@ -58,6 +58,11 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Invalid question payload" }, { status: 400 });
   }
 
+  const test=(await listTests(true)).find(t=>t.id===body.testId);
+  if (test?.home?.reading && body.options.some(o=>!o.label.trim() ||
+      (o.interpretation!==undefined && (typeof o.interpretation!=="string" || o.interpretation.length>3000)) ||
+      (body.active && test.reportPriceCents>0 && !o.interpretation?.trim())))
+    return Response.json({error:"请填写选项，付费测试须包含每个选项的解读。"},{status:400});
   const issue = fixedValidation(body);
   if (issue) return Response.json({error:issue},{status:400});
   if (body.reportConfig && (!isFixedQuestion(body.id) || body.testId !== "attachment-style")) return Response.json({error:"Invalid fixed edition"},{status:400});
