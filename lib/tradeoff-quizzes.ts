@@ -1,0 +1,398 @@
+import type { CounterAttackConfig, PublicTradeoffQuiz, TradeoffCard } from "./tradeoff-types";
+
+export const LOVE_ELIMINATION_ID = "love-elimination";
+export const LIFE_ELIMINATION_ID = "life-elimination";
+export const TRADEOFF_QUIZ_IDS = [LOVE_ELIMINATION_ID, LIFE_ELIMINATION_ID] as const;
+export type TradeoffQuizId = (typeof TRADEOFF_QUIZ_IDS)[number];
+
+export function isTradeoffQuizId(id: string): id is TradeoffQuizId {
+  return (TRADEOFF_QUIZ_IDS as readonly string[]).includes(id);
+}
+
+const LOVE_CARDS: TradeoffCard[] = [
+  {
+    id: "calm",
+    label: "Emotional Peace",
+    sublabel: "Calm in conflict",
+    image: "/cards/love-calm.webp",
+    trait: "secure",
+    cutTag: "CONTROVERSIAL",
+    cutWhisper: "Almost nobody drops Emotional Peace early — you'll brave storms for the right pull.",
+    keepWhisper: "Calm over chaos. You're done losing your peace for anyone.",
+  },
+  {
+    id: "priority",
+    label: "First Priority",
+    sublabel: "Always shows up",
+    image: "/cards/love-priority.webp",
+    trait: "reassurance",
+    cutTag: "BOLD CUT",
+    cutWhisper: "Dropping First Priority — self-reliance matters more than fast replies.",
+    keepWhisper: "Visible effort over empty words. You want to be unmistakably chosen.",
+  },
+  {
+    id: "spark",
+    label: "Real Chemistry",
+    sublabel: "Undeniable pull",
+    image: "/cards/love-spark.webp",
+    trait: "intensity",
+    cutTag: "CLEAR-HEADED",
+    cutWhisper: "You cut Chemistry — you've learned fireworks fade fast without follow-through.",
+    keepWhisper: "You refuse a polite roommate dynamic. Real attraction stays non-negotiable.",
+  },
+  {
+    id: "loyalty",
+    label: "Total Loyalty",
+    sublabel: "Zero mixed signals",
+    image: "/cards/love-loyalty.webp",
+    trait: "trust",
+    cutTag: "RARE MOVE",
+    cutWhisper: "Cutting Total Loyalty is rare — another craving is speaking louder today.",
+    keepWhisper: "Once trust cracks, nothing else saves it. Loyalty outlasted all 9 cuts.",
+  },
+  {
+    id: "depth",
+    label: "Deeply Understood",
+    sublabel: "Gets you silently",
+    image: "/cards/love-depth.webp",
+    trait: "intimacy",
+    cutTag: "PRAGMATIC",
+    cutWhisper: "Letting go of Deep Understanding — clear actions beat late-night talks.",
+    keepWhisper: "Being unseen feels lonelier than being single. Depth beat all 9 rivals.",
+  },
+  {
+    id: "freedom",
+    label: "Personal Freedom",
+    sublabel: "Love without cages",
+    image: "/cards/love-freedom.webp",
+    trait: "autonomy",
+    cutTag: "TELLING CUT",
+    cutWhisper: "Trading away Personal Freedom — closeness currently outweighs solo space.",
+    keepWhisper: "Closeness only feels safe when you keep your own air.",
+  },
+  {
+    id: "wealth",
+    label: "Financial Comfort",
+    sublabel: "Zero money stress",
+    image: "/cards/love-wealth.webp",
+    trait: "stability",
+    cutTag: "ICE COLD",
+    cutWhisper: "Cut Financial Comfort — you trust yourself to build security, not a partner.",
+    keepWhisper: "You know stress breaks romance faster than lack of passion ever does.",
+  },
+  {
+    id: "public",
+    label: "Proud & Public",
+    sublabel: "Claims you openly",
+    image: "/cards/love-public.webp",
+    trait: "validation",
+    cutTag: "LOW-KEY",
+    cutWhisper: "Cut Proud & Public — what happens behind closed doors beats public optics.",
+    keepWhisper: "You're done being anyone's quiet option or half-claimed secret.",
+  },
+  {
+    id: "humor",
+    label: "Endless Laughter",
+    sublabel: "Best-friend energy",
+    image: "/cards/love-humor.webp",
+    trait: "warmth",
+    cutTag: "SERIOUS STREAK",
+    cutWhisper: "Cut Endless Laughter — when push comes to shove, safety beats fun.",
+    keepWhisper: "If you can't laugh through hard weeks together, nothing else lasts.",
+  },
+  {
+    id: "future",
+    label: "Shared Future",
+    sublabel: "Same life vision",
+    image: "/cards/love-future.webp",
+    trait: "alignment",
+    cutTag: "PRESENT-FIRST",
+    cutWhisper: "Cut Shared Future — how love feels today matters more than a 5-year plan.",
+    keepWhisper: "Chemistry is cheap; wanting the exact same life is what survived.",
+  },
+];
+
+const LOVE_COUNTERS: CounterAttackConfig[] = [
+  {
+    id: "swap",
+    badge: "COUNTER-ATTACK 1 OF 3 · THE TRADE",
+    layout: "photo_swap",
+    headline: "Trade {{survivor}} to get back BOTH {{final_cut}} & {{first_cut}}?",
+    subtext: "Two cards you sacrificed in exchange for the one you just crowned.",
+    options: [
+      { id: "hold", label: "No deal — keep {{survivor}}", detail: "Let the other two stay gone forever", tag: "firm" },
+      { id: "trade", label: "Take the 2-for-1 trade", detail: "Surrender {{survivor}} for {{final_cut}} + {{first_cut}}", tag: "regret" },
+    ],
+  },
+  {
+    id: "crack",
+    badge: "COUNTER-ATTACK 2 OF 3 · REALITY CHECK",
+    layout: "duel",
+    headline: "Someone excites you deeply — yet clearly fails at {{survivor}}.",
+    subtext: "Be honest about what you actually do once feelings are already involved.",
+    options: [
+      { id: "bend", label: "Stay & hope they grow into it", detail: "Give them time rather than lose the connection", tag: "bend" },
+      { id: "walk", label: "Walk away before I invest deeper", detail: "End it early rather than compromise {{survivor}}", tag: "boundary" },
+    ],
+  },
+  {
+    id: "habit",
+    badge: "COUNTER-ATTACK 3 OF 3 · QUIET SACRIFICE",
+    layout: "cards",
+    headline: "To keep past relationships calm, what did you quietly give up most often?",
+    options: [
+      { id: "voice", label: "Speaking up when something actually bothered me", tag: "appease" },
+      { id: "trust", label: "Letting them see how much I really cared", tag: "guard" },
+      { id: "routine", label: "My own schedule and focus whenever they pulled away", tag: "pursue" },
+      { id: "clarity", label: "Asking where the relationship was actually going", tag: "avoid" },
+    ],
+  },
+];
+
+const LIFE_CARDS: TradeoffCard[] = [
+  {
+    id: "freedom",
+    label: "Financial Freedom",
+    sublabel: "$250k/yr passive",
+    priceTag: "$450K",
+    image: "/cards/life-freedom.webp",
+    trait: "autonomy",
+    cutTag: "SHOCK CUT",
+    cutWhisper: "Most people guard Financial Freedom to the end — money isn't your deepest anchor.",
+    keepWhisper: "Ownership of your time beat every other upgrade on the table.",
+  },
+  {
+    id: "health",
+    label: "Unbreakable Health",
+    sublabel: "Thriving past 90",
+    priceTag: "$400K",
+    image: "/cards/life-health.webp",
+    trait: "security",
+    cutTag: "CONTROVERSIAL",
+    cutWhisper: "Cutting Health is bold — another hunger feels far louder right now.",
+    keepWhisper: "You protect the foundation first. Nothing works without your body.",
+  },
+  {
+    id: "love",
+    label: "One Loyal Love",
+    sublabel: "Chosen for life",
+    priceTag: "$400K",
+    image: "/cards/life-love.webp",
+    trait: "connection",
+    cutTag: "INDEPENDENT",
+    cutWhisper: "Dropped One Loyal Love — building your own ground won that round.",
+    keepWhisper: "Massive wins feel hollow alone. One real partner survived all 9 cuts.",
+  },
+  {
+    id: "calm",
+    label: "Zero 2 AM Anxiety",
+    sublabel: "Quiet mind forever",
+    priceTag: "$350K",
+    image: "/cards/life-calm.webp",
+    trait: "relief",
+    cutTag: "HIGH-TOLERANCE",
+    cutWhisper: "Cut Zero Anxiety — you'll carry stress if it buys a bigger life.",
+    keepWhisper: "You've carried heavier invisible noise than people around you realize.",
+  },
+  {
+    id: "reset",
+    label: "Rewrite One Regret",
+    sublabel: "Undo one choice",
+    priceTag: "$350K",
+    image: "/cards/life-reset.webp",
+    trait: "relief",
+    cutTag: "NO LOOKING BACK",
+    cutWhisper: "Left the past untouched — you'd rather bet forward than rewrite history.",
+    keepWhisper: "One unfinished chapter is still quietly steering your choices today.",
+  },
+  {
+    id: "roam",
+    label: "Live Anywhere",
+    sublabel: "Zero borders",
+    priceTag: "$200K",
+    image: "/cards/life-roam.webp",
+    trait: "vitality",
+    cutTag: "GROUNDED",
+    cutWhisper: "Cut Live Anywhere — deeper roots beat endless movement.",
+    keepWhisper: "Being boxed into one place drains you faster than hard work ever could.",
+  },
+  {
+    id: "mastery",
+    label: "Top 0.1% Skill",
+    sublabel: "World-class craft",
+    priceTag: "$300K",
+    image: "/cards/life-mastery.webp",
+    trait: "control",
+    cutTag: "NO EGO",
+    cutWhisper: "Cut Top 0.1% Skill — applause and status take a back seat for you.",
+    keepWhisper: "You trust rare skill and real leverage more than luck.",
+  },
+  {
+    id: "truth",
+    label: "Spot Any Lie",
+    sublabel: "Read real intent",
+    priceTag: "$300K",
+    image: "/cards/life-truth.webp",
+    trait: "control",
+    cutTag: "TRUSTING",
+    cutWhisper: "Cut Spot Any Lie — knowing everyone's hidden thoughts sounded exhausting.",
+    keepWhisper: "Being blindsided is the one cost you refuse to pay twice.",
+  },
+  {
+    id: "youth",
+    label: "Peak Energy to 65",
+    sublabel: "Physically 27",
+    priceTag: "$250K",
+    image: "/cards/life-youth.webp",
+    trait: "vitality",
+    cutTag: "REALIST",
+    cutWhisper: "Cut Peak Energy — you'd rather have peace or leverage than endless youth.",
+    keepWhisper: "You measure real wealth in waking energy, not numbers on a screen.",
+  },
+  {
+    id: "friends",
+    label: "5 Ride-or-Die Friends",
+    sublabel: "Zero-drama circle",
+    priceTag: "$200K",
+    image: "/cards/life-friends.webp",
+    trait: "connection",
+    cutTag: "LONE WOLF",
+    cutWhisper: "Cut the inner circle — you protected a heavier personal pillar instead.",
+    keepWhisper: "Your chosen circle is the one safety net you refuse to live without.",
+  },
+];
+
+const LIFE_COUNTERS: CounterAttackConfig[] = [
+  {
+    id: "swap",
+    badge: "COUNTER-ATTACK 1 OF 3 · THE TRADE",
+    layout: "photo_swap",
+    headline: "Trade {{survivor}} to get back BOTH {{final_cut}} & {{first_cut}}?",
+    subtext: "Give up your sole survivor to reclaim two cards you crossed out.",
+    options: [
+      { id: "hold", label: "No deal — keep {{survivor}}", detail: "Nothing replaces my #1 priority", tag: "firm" },
+      { id: "trade", label: "Take the 2-for-1 trade", detail: "Surrender {{survivor}} for {{final_cut}} + {{first_cut}}", tag: "regret" },
+    ],
+  },
+  {
+    id: "years",
+    badge: "COUNTER-ATTACK 2 OF 3 · DEVIL'S DEAL",
+    layout: "duel",
+    headline: "Reclaim {{final_cut}} right now — at the cost of 5 years off your life.",
+    subtext: "Keep {{survivor}} AND win back {{final_cut}}. Worth five years?",
+    options: [
+      { id: "sell_years", label: "Take the deal — pay 5 years", detail: "A fuller life right now beats 5 cautious years later", tag: "risk_time" },
+      { id: "keep_years", label: "Walk away — keep my 5 years", detail: "Time is the one currency I never sell", tag: "protect_time" },
+    ],
+  },
+  {
+    id: "drive",
+    badge: "COUNTER-ATTACK 3 OF 3 · HONEST MIRROR",
+    layout: "cards",
+    headline: "Be honest: were your 9 cuts mostly about escaping exhaustion, or building something new?",
+    options: [
+      { id: "escape", label: "Honestly, I'm tired of carrying stress — I protected relief first", tag: "relief" },
+      { id: "floor", label: "I protected safety — once the floor is locked, I can breathe", tag: "security" },
+      { id: "autonomy", label: "I protected control — I never want my time owned by anyone", tag: "autonomy" },
+      { id: "people", label: "I protected people — success feels empty without the right ones", tag: "connection" },
+    ],
+  },
+];
+
+const QUIZZES: Record<TradeoffQuizId, PublicTradeoffQuiz> = {
+  [LOVE_ELIMINATION_ID]: {
+    id: LOVE_ELIMINATION_ID,
+    title: "10-Card Love Cut",
+    shortName: "LOVE CUT",
+    category: "Love",
+    theme: "love",
+    durationLabel: "60 sec · 10 cards + 3 tests",
+    tagline: "All 10 partner traits enter the table 4 at a time. Cut 9 until 1 survives, then face 3 counter-attacks.",
+    emailGate: "before_result",
+    cutHeadline: "One has to go.",
+    challengerHeadline: "New card enters. Cut one.",
+    narrowHeadline: "No more cards. Cut one.",
+    finalHeadline: "Keep only ONE.",
+    cards: LOVE_CARDS,
+    counterAttacks: LOVE_COUNTERS,
+    plans: {
+      basic: {
+        id: "basic",
+        name: "Full Pattern Report",
+        cents: 999,
+        blurb: "All 10 cuts decoded + your hidden dating blind spot",
+        bullets: [
+          "Complete 10-card sacrifice psychology breakdown",
+          "Your 3 counter-attack pressure verdicts decoded",
+          "Which partner dynamics steady vs drain you",
+          "Saved permanently to your private report link",
+        ],
+      },
+      full: {
+        id: "full",
+        name: "Complete Playbook + 12 Scripts",
+        cents: 1499,
+        badge: "MOST POPULAR",
+        blurb: "Full report + 12 copy-ready texting & boundary lines",
+        bullets: [
+          "Everything in the Full Pattern Report",
+          "12 copy-and-send texting & boundary scripts",
+          "Exact lines for slow replies, mixed signals & silence",
+          "30-day early-dating filter checklist",
+        ],
+      },
+    },
+  },
+  [LIFE_ELIMINATION_ID]: {
+    id: LIFE_ELIMINATION_ID,
+    title: "10-Card Life Cut",
+    shortName: "LIFE CUT",
+    category: "Personality",
+    theme: "life",
+    durationLabel: "60 sec · 10 cards + 3 tests",
+    tagline: "All 10 life upgrades enter 4 at a time. Cut 9 until 1 survives, then survive 3 devil's deals.",
+    emailGate: "inline_soft",
+    cutHeadline: "One has to go.",
+    challengerHeadline: "New card enters. Cut one.",
+    narrowHeadline: "Final stretch. Cut one.",
+    finalHeadline: "Keep only ONE.",
+    cards: LIFE_CARDS,
+    counterAttacks: LIFE_COUNTERS,
+    plans: {
+      basic: {
+        id: "basic",
+        name: "Value Blueprint Report",
+        cents: 499,
+        blurb: "All 10 cuts & 3 counter-attacks decoded in full",
+        bullets: [
+          "Why your 1st cut & final sacrifice contradict each other",
+          "Your Devil's Deal verdict: what you really fear losing",
+          "Hidden blind spots in money, work & relationships",
+          "Saved permanently to your private report link",
+        ],
+      },
+      full: {
+        id: "full",
+        name: "Complete Trade-Off Edition",
+        cents: 999,
+        badge: "BEST VALUE",
+        blurb: "Full blueprint + 12-month priority reset playbook",
+        bullets: [
+          "Everything in the Value Blueprint Report",
+          "Personalized 12-month priority reset rules",
+          "3 quiet habits draining your time & energy right now",
+          "Complete 10-card decision ledger",
+        ],
+      },
+    },
+  },
+};
+
+export function publicTradeoffQuiz(id: string): PublicTradeoffQuiz | null {
+  if (!isTradeoffQuizId(id)) return null;
+  return QUIZZES[id];
+}
+
+export function allTradeoffQuizzes(): PublicTradeoffQuiz[] {
+  return TRADEOFF_QUIZ_IDS.map((id) => QUIZZES[id]);
+}

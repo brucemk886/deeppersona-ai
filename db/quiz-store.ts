@@ -379,6 +379,14 @@ async function initializeCatalog(): Promise<void> {
       (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
       SELECT 'astro-reading','Are they into you?','Zodiac','Explore love and zodiac compatibility.','','{}',100,1,0,499,'text','{"category":"Zodiac","cover":16,"banner":true}'
       WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
+    db.prepare(`INSERT OR IGNORE INTO quiz_tests
+      (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
+      SELECT 'love-elimination','10-Card Love Cut','Love','All 10 partner traits enter 4 at a time. Cut 9 until 1 survives, then face 3 counter-attacks.','','{}',101,1,1,999,'text','{"category":"Love","cover":2,"banner":true}'
+      WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
+    db.prepare(`INSERT OR IGNORE INTO quiz_tests
+      (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
+      SELECT 'life-elimination','10-Card Life Cut','Personality','All 10 life upgrades enter 4 at a time. Cut 9 until 1 survives, then face 3 devil''s deals.','','{}',102,1,1,499,'text','{"category":"Personality","cover":7,"banner":true}'
+      WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
     ...defaultQuestions.map((question) =>
       db.prepare(`INSERT OR IGNORE INTO quiz_questions
         (id, test_id, kicker, prompt, atlas_path, options_json, position, active)

@@ -1,5 +1,6 @@
 import { getD1, listTests } from "./quiz-store";
 import { astroId, toCard, validCard, type CardEdit } from "@/lib/hall";
+import { isTradeoffQuizId } from "@/lib/tradeoff-quizzes";
 import { PaymentError } from "@/lib/payment-http";
 import { catalogOption } from "@/lib/public-quiz";
 
@@ -88,7 +89,7 @@ export async function editHall(rows: CardEdit[], before: CardEdit[]) {
         throw new PaymentError(
           "已有测试请在题目管理编辑，导入时请留空首题和选项。",
         );
-      if (active && id !== astroId && !old.count)
+      if (active && id !== astroId && !isTradeoffQuizId(id) && !old.count)
         throw new PaymentError(id + " 没有上架题目。");
       return [
         ...assets,
@@ -102,7 +103,8 @@ export async function editHall(rows: CardEdit[], before: CardEdit[]) {
     if (
       !row.prompt ||
       !row.answers ||
-      ["attachment-style", astroId].includes(id)
+      ["attachment-style", astroId].includes(id) ||
+      isTradeoffQuizId(id)
     )
       throw new PaymentError(
         "新建普通测试需要首题和四个不同的选项，不能使用系统保留 ID。",

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { QuizApp } from "@/app/quiz-app";
 import { AstroReport } from "@/app/_components/astro-report";
+import { TradeoffReport } from "@/app/_components/tradeoff-report";
 import { ensurePaymentSchema } from "@/db/payment-store";
 import { getD1 } from "@/db/quiz-store";
 import { ASTRO_TEST_ID } from "@/lib/astro";
+import { isTradeoffQuizId, publicTradeoffQuiz } from "@/lib/tradeoff-quizzes";
 import { defaultTests } from "@/lib/quiz-content";
 import { publicTest } from "@/lib/public-quiz";
 
@@ -16,5 +18,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const row = await getD1().prepare("SELECT test_id FROM quiz_reports WHERE id = ?").bind(id).first<{ test_id: string }>();
   // Astro readings use the new report view; older psychology reports keep their original view.
   if (row?.test_id === ASTRO_TEST_ID) return <AstroReport reportId={id} />;
+  if (row && isTradeoffQuizId(row.test_id)) {
+    return <TradeoffReport reportId={id} quizId={row.test_id} plans={publicTradeoffQuiz(row.test_id)!.plans} />;
+  }
   return <QuizApp initialReportId={id} initialTests={defaultTests.map(publicTest)} initialQuestions={[]} />;
 }

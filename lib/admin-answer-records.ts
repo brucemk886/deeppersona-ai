@@ -7,6 +7,16 @@ export function answerRecords(snapshotJson: string | null, events: { question_id
   try {
     let snapshot = JSON.parse(snapshotJson ?? 'null');
     if (snapshot?.kind === 'astro') snapshot = { ...snapshot, ...(astroAdminAnswers(snapshot) ?? {}) };
+    if (typeof snapshot?.quizId === 'string' && Array.isArray(snapshot?.timeline) && snapshot?.survivor) {
+      const rows: AnswerRecord[] = [
+        { questionId: 'archetype', prompt: 'Archetype', optionLabel: String(snapshot.archetype?.name ?? ''), optionIndex: 0, atlasPath: null, source: 'snapshot' },
+        { questionId: 'survivor', prompt: 'Kept Forever', optionLabel: String(snapshot.survivor?.label ?? ''), optionIndex: 0, atlasPath: null, source: 'snapshot' },
+      ];
+      for (const item of snapshot.timeline as Array<{ cardId: string; label: string; roundLabel: string }>) {
+        rows.push({ questionId: item.cardId, prompt: item.roundLabel, optionLabel: item.label, optionIndex: null, atlasPath: null, source: 'snapshot' });
+      }
+      return rows;
+    }
     if (Array.isArray(snapshot?.questions) && snapshot?.answerChoices) {
       return snapshot.questions.map((question: { id: string; prompt: string; atlasPath?: string; options: { label: string }[] }) => {
         const index = snapshot.answerChoices[question.id];
