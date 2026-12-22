@@ -73,6 +73,20 @@ test("beehiiv sync: new consented astro emails only, with fields, retries and no
     assert.deepEqual(await run(), { skipped: false, synced: 1, failed: 0 });
     assert.equal((await calls()).at(-1).body.custom_fields, undefined);
 
+    // The card-cut quizzes use the same sync, consent rule and fields.
+    await beehiiv.fetch("http://mock/__mode", { method: "POST", body: "ok" });
+    const cut = JSON.stringify({ quizTitle: "10-Card Love Cut", survivor: { label: "Real Chemistry" }, archetype: { name: "The Intensity Anchor" } });
+    await db.batch([
+      db.prepare(`INSERT INTO quiz_sessions (id, test_id, email, marketing_consent, completed_at) VALUES ('cut', 'love-elimination', 'cut@example.com', 1, ${later})`),
+      db.prepare("INSERT INTO quiz_reports (id, session_id, profile_id, test_id, email, snapshot_json) VALUES ('r2', 'cut', 'p', 'love-elimination', 'cut@example.com', ?)").bind(cut),
+      db.prepare(`INSERT INTO quiz_sessions (id, test_id, email, marketing_consent, completed_at) VALUES ('cutno', 'love-elimination', 'cutno@example.com', 0, ${later})`),
+    ]);
+    assert.deepEqual(await run(), { skipped: false, synced: 1, failed: 0 });
+    const cutCall = (await calls()).at(-1).body;
+    assert.equal(cutCall.email, "cut@example.com");
+    assert.equal(cutCall.utm_campaign, "love-elimination");
+    assert.deepEqual(cutCall.custom_fields, [{ name: "quiz", value: "10-Card Love Cut" }, { name: "kept_card", value: "Real Chemistry" }, { name: "result_type", value: "The Intensity Anchor" }]);
+
     // beehiiv down: kept for retry with backoff, then sent once it's back.
     await beehiiv.fetch("http://mock/__mode", { method: "POST", body: "down" });
     await db.prepare(`INSERT INTO quiz_sessions (id, test_id, email, marketing_consent, completed_at) VALUES ('d', 'astro-reading', 'd@example.com', 1, ${later})`).run();
@@ -85,7 +99,7 @@ test("beehiiv sync: new consented astro emails only, with fields, retries and no
     assert.deepEqual(await run(Date.now() + 3 * 60000), { skipped: false, synced: 1, failed: 0 });
 
     const sent = (await calls()).map((c) => c.body.email);
-    for (const email of ["old@example.com", "test+ci@DeepPersonaAI.com", "qa@example.com", "psych@example.com", "no@example.com", "open@example.com"]) {
+    for (const email of ["old@example.com", "test+ci@DeepPersonaAI.com", "qa@example.com", "psych@example.com", "no@example.com", "open@example.com", "cutno@example.com"]) {
       assert.ok(!sent.includes(email), `${email} must not be sent`);
     }
   } finally {

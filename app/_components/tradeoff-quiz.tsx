@@ -31,6 +31,8 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
   const [phase, setPhase] = useState<Phase>("arena");
   const [calcPct, setCalcPct] = useState(32);
   const [email, setEmail] = useState("");
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [emailedTo, setEmailedTo] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedReportId, setSavedReportId] = useState<string | null>(null);
@@ -257,14 +259,15 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
           cuts,
           counterChoices,
           email: email.trim(),
-          marketingConsent: false,
+          marketingConsent,
           source: attr.source,
           campaign: attr.campaign,
         }),
       });
-      const body = (await res.json()) as { reportId?: string; reading?: PublicTradeoffReading; error?: string };
+      const body = (await res.json()) as { reportId?: string; emailQueued?: boolean; reading?: PublicTradeoffReading; error?: string };
       if (!res.ok || !body.reportId || !body.reading) throw new Error(body.error || "Please enter a valid email.");
       track("email_submitted", { questionId: quiz.id });
+      if (body.emailQueued) setEmailedTo(email.trim());
       setSavedReportId(body.reportId);
       setReading(body.reading);
       setPhase("result");
@@ -556,12 +559,16 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
                 autoComplete="email"
                 autoFocus
               />
+              <label className={s.consent}>
+                <input type="checkbox" checked={marketingConsent} onChange={(e) => setMarketingConsent(e.target.checked)} />
+                <span>Email me occasional relationship insights and new quizzes. Optional, unsubscribe anytime.</span>
+              </label>
               <div className={s.err}>{error}</div>
               <button type="submit" className={s.btn} disabled={busy || !email.trim()} style={{ marginTop: 6 }}>
                 {busy ? "Revealing your reading…" : "See My Free Result →"}
               </button>
               <p className={s.legal}>
-                No spam · 18+ self-reflection &amp; entertainment · <Link href="/privacy">Privacy policy</Link>
+                We email you a private link to this result · 18+ self-reflection &amp; entertainment · <Link href="/privacy">Privacy policy</Link>
               </p>
             </form>
           </div>
@@ -576,6 +583,7 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
             pendingCuts={savedReportId ? undefined : cuts}
             pendingCounterChoices={savedReportId ? undefined : counterChoices}
             sessionId={session.current?.id}
+            emailedTo={emailedTo}
             track={track}
             embedded
           />

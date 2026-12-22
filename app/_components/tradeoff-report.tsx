@@ -33,6 +33,7 @@ export function TradeoffReport({
   pendingCuts,
   pendingCounterChoices,
   sessionId,
+  emailedTo: initialEmailedTo = "",
   track,
   embedded = false,
 }: {
@@ -43,6 +44,7 @@ export function TradeoffReport({
   pendingCuts?: string[];
   pendingCounterChoices?: Record<string, string>;
   sessionId?: string;
+  emailedTo?: string;
   track?: TradeoffTrack;
   embedded?: boolean;
 }) {
@@ -52,6 +54,10 @@ export function TradeoffReport({
   const [plans, setPlans] = useState<PublicTradeoffQuiz["plans"] | undefined>(initialPlans);
   const [plan, setPlan] = useState<TradeoffPlanId>("full");
   const [email, setEmail] = useState("");
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [emailedTo, setEmailedTo] = useState(initialEmailedTo);
+  const [handoffPath, setHandoffPath] = useState("");
+  const [linkNote, setLinkNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [savingCard, setSavingCard] = useState(false);
   const [shareNote, setShareNote] = useState("");
@@ -123,6 +129,27 @@ export function TradeoffReport({
     }).catch(() => undefined);
   }, [data, reportId]);
 
+  // TikTok's browser does not share cookies with Safari or Chrome. Put a 24-hour private link in the address bar,
+  // so "Open in browser" carries this result across. A purchase replaces it with the plain report address.
+  const unpaid = data?.access === "free";
+  useEffect(() => {
+    if (!isTikTokWebView || !reportId || !unpaid || confirming) return;
+    let stopped = false;
+    void fetch("/api/report-handoff", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId }),
+    })
+      .then(async (res) => (res.ok ? ((await res.json()) as { path?: string }) : null))
+      .then((body) => {
+        if (stopped || !body?.path) return;
+        setHandoffPath(body.path);
+        history.replaceState(null, "", body.path);
+      })
+      .catch(() => undefined);
+    return () => { stopped = true; };
+  }, [isTikTokWebView, reportId, unpaid, confirming]);
+
   const access: TradeoffAccess = data?.access ?? reading?.access ?? "free";
 
   async function saveShareCard() {
@@ -155,23 +182,47 @@ export function TradeoffReport({
         cuts: pendingCuts,
         counterChoices: pendingCounterChoices,
         email: trimmed,
-        marketingConsent: false,
+        marketingConsent,
         source: attr.source,
         campaign: attr.campaign,
       }),
     });
     const body = (await res.json()) as {
       reportId?: string;
+      emailQueued?: boolean;
       plans?: PublicTradeoffQuiz["plans"];
       reading?: PublicTradeoffReading;
       error?: string;
     };
     if (!res.ok || !body.reportId) throw new Error(body.error || "Could not save your reading.");
+    if (body.emailQueued) setEmailedTo(trimmed);
     setReportId(body.reportId);
     if (body.plans) setPlans(body.plans);
     if (body.reading) setReading(body.reading);
     history.replaceState(null, "", `/reports/${body.reportId}`);
     return body.reportId;
+  }
+
+  async function saveAndEmailLink() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await ensureSavedReport();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your reading.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyPrivateLink() {
+    try {
+      await navigator.clipboard.writeText(location.origin + handoffPath);
+      setLinkNote("Copied. Paste it into Safari or Chrome. It works for 24 hours.");
+    } catch {
+      setLinkNote(emailedTo ? "Copying is blocked here. Use the link in your email." : "Copying is blocked here. Tap ··· → Open in browser.");
+    }
   }
 
   async function checkout() {
@@ -224,6 +275,12 @@ export function TradeoffReport({
             {savingCard ? "Rendering 9:16 card…" : "Save 9:16 Story Card"}
           </button>
           {shareNote && <p className={s.quietNote} style={{ textAlign: "center", marginTop: -6 }}>{shareNote}</p>}
+
+          {emailedTo && access === "free" && (
+            <p className={s.quietNote} style={{ textAlign: "center" }}>
+              We&apos;re sending a private link to {emailedTo}. It opens this result in any browser.
+            </p>
+          )}
 
           <div className={s.statsRow}>
             {reading.highlights.map((item) => (
@@ -357,6 +414,10 @@ export function TradeoffReport({
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
                   />
+                  <label className={s.consent}>
+                    <input type="checkbox" checked={marketingConsent} onChange={(e) => setMarketingConsent(e.target.checked)} />
+                    <span>Email me occasional relationship insights and new quizzes. Optional, unsubscribe anytime.</span>
+                  </label>
                 </div>
               )}
 
@@ -378,8 +439,25 @@ export function TradeoffReport({
 
               {isTikTokWebView && (
                 <div className={s.tiktokTip}>
-                  <strong>In TikTok&apos;s browser?</strong> Stripe Link (SMS 1-tap) works directly here. For Apple Pay, tap{" "}
-                  <strong>··· → Open in browser</strong> or open the link we email you.
+                  <strong>In TikTok&apos;s browser?</strong> You can pay by card or Link right here.{" "}
+                  {!reportId ? (
+                    <>
+                      For Apple Pay, enter your email above and save your result first.
+                      <button type="button" className={s.tipBtn} disabled={busy} onClick={() => void saveAndEmailLink()}>
+                        Email me my private link
+                      </button>
+                    </>
+                  ) : handoffPath ? (
+                    <>
+                      For Apple Pay, tap <strong>··· → Open in browser</strong>. Your result opens there too.
+                      <button type="button" className={s.tipBtn} onClick={() => void copyPrivateLink()}>
+                        Copy my private link
+                      </button>
+                    </>
+                  ) : emailedTo ? (
+                    <>For Apple Pay, open the private link we are emailing you.</>
+                  ) : null}
+                  {linkNote && <div role="status">{linkNote}</div>}
                 </div>
               )}
 

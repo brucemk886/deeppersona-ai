@@ -66,6 +66,14 @@ async function createPaymentSchema() {
       event_id TEXT NOT NULL, reason TEXT, received_at INTEGER NOT NULL
     )`),
     getD1().prepare("CREATE INDEX IF NOT EXISTS report_emails_resend_idx ON report_emails(resend_id)"),
+    getD1().prepare(`CREATE TABLE IF NOT EXISTS result_links (
+      id TEXT PRIMARY KEY, report_id TEXT NOT NULL, kind TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+      token TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt INTEGER NOT NULL DEFAULT 0, lease_until INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL, sent_at INTEGER, first_access_at INTEGER, resend_id TEXT, error TEXT
+    )`),
+    getD1().prepare("CREATE INDEX IF NOT EXISTS result_links_queue_idx ON result_links(status, next_attempt)"),
+    getD1().prepare("CREATE INDEX IF NOT EXISTS result_links_report_idx ON result_links(report_id)"),
     getD1().prepare("CREATE TABLE IF NOT EXISTS report_email_limits (bucket TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires_at INTEGER NOT NULL)"),
   ]);
   await getD1().prepare("ALTER TABLE lemon_payments ADD COLUMN prepared INTEGER NOT NULL DEFAULT 0").run().catch((error: unknown) => {
@@ -78,7 +86,9 @@ export async function ownedReport(id: string, profileId: string | null | undefin
   const token = request?.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(`dp_report_${id}=`))?.split('=')[1];
   if (token && /^[a-f0-9]{64}$/.test(token)) {
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), b => b.toString(16).padStart(2, '0')).join('');
-    const access = await getD1().prepare('SELECT report_id FROM report_emails WHERE report_id = ? AND token_hash = ? AND expires_at > ?').bind(id, hash, Date.now()).first();
+    // Either kind of link proves ownership; what is unlocked still depends on the order.
+    const access = await getD1().prepare(`SELECT report_id FROM report_emails WHERE report_id = ?1 AND token_hash = ?2 AND expires_at > ?3
+      UNION ALL SELECT report_id FROM result_links WHERE report_id = ?1 AND token_hash = ?2 AND expires_at > ?3 LIMIT 1`).bind(id, hash, Date.now()).first();
     if (access) {
       const report = await getD1().prepare('SELECT * FROM quiz_reports WHERE id = ?').bind(id).first<ReportRow>();
       if (report) return report;

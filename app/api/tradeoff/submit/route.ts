@@ -2,6 +2,7 @@ import { getD1, listTests, submitQuiz } from "@/db/quiz-store";
 import { ensurePaymentSchema, type ReportRow } from "@/db/payment-store";
 import { recordTradeoffCutStats } from "@/db/tradeoff-store";
 import { validateEmailAddress } from "@/lib/email-validation";
+import { enqueueResultEmail } from "@/lib/result-links";
 import { createProfileId, profileCookie, readProfileId } from "@/lib/profile-cookie";
 import { PaymentError, paymentError, requireSameOrigin } from "@/lib/payment-http";
 import { buildTradeoffSnapshot, parseTradeoffSubmission, projectTradeoffReading } from "@/lib/tradeoff-reports";
@@ -77,10 +78,15 @@ export async function POST(request: Request) {
       campaign: typeof body.campaign === "string" ? body.campaign.slice(0, 160) : undefined,
       report: { id: reportId, free: false, snapshotJson: JSON.stringify(snapshot) },
     });
+    const emailQueued = await enqueueResultEmail({
+      reportId,
+      email: email.normalized,
+      ip: request.headers.get("cf-connecting-ip") || "local",
+    });
     await recordTradeoffCutStats(parsed.quiz.id, parsed.value.cuts, snapshot.survivor.id);
 
     return Response.json(
-      { ok: true, reportId, plans: parsed.quiz.plans, reading: projectTradeoffReading(snapshot, "free") },
+      { ok: true, reportId, emailQueued, plans: parsed.quiz.plans, reading: projectTradeoffReading(snapshot, "free") },
       { headers },
     );
   } catch (error) {

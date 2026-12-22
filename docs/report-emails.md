@@ -26,3 +26,16 @@ Setup (on the mailer Worker, not in Git):
 `npx wrangler secret put BEEHIIV_API_KEY --config wrangler.mailer.jsonc`
 `npx wrangler secret put BEEHIIV_PUBLICATION_ID --config wrangler.mailer.jsonc`
 then `npm run deploy:mailer`. Without both secrets the sync does nothing. The first run after setup sets the start time.
+
+## Saved-result links (unpaid results)
+
+Report access used to depend on the browser cookie until a purchase was made, so a result started in TikTok's in-app browser could not be opened in Safari or Chrome. `lib/result-links.ts` adds two kinds of private link in `result_links`, separate from paid delivery in `report_emails`:
+
+- `result`: emailed once when a Love Cut or Life Cut result is saved. Works for 180 days. Sent through the same Resend account as paid reports. No sales pitch, so no marketing consent or unsubscribe link.
+- `handoff`: never emailed. In TikTok's browser the report page swaps the address bar to a 24-hour `/api/report-access` link so "Open in browser" keeps the result.
+
+A link opens one report. What is unlocked still depends only on the order. Paid emails are processed first; buyers are skipped. Limits: 30 result emails per IP per hour, 5 per address per day; hitting a limit never blocks the result. Resend quota now also covers one email per saved result.
+
+Follow-up and marketing email stays in beehiiv, which adds its own unsubscribe link. The same sync now also covers `love-elimination` and `life-elimination`, with consent only. Extra custom fields: `quiz`, `kept_card`, `result_type`.
+
+Deploy the site first (`npm run deploy`), then `npm run deploy:mailer`. Other quizzes can opt in by calling `enqueueResultEmail` after saving. The admin mail panel lists paid emails only.
