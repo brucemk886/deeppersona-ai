@@ -18,6 +18,11 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
     export default { async fetch(request) {
       const url = new URL(request.url);
       if(url.pathname==="/__ai")return Response.json(prompts);
+      if(url.hostname==="api.kie.ai"){
+        const body=await request.json();
+        prompts.push({model:"kie",body});
+        return Response.json({code:401});
+      }
       if(["api.deepseek.com","generativelanguage.googleapis.com"].includes(url.hostname)){
         const body=await request.json();
         prompts.push(body);
@@ -73,7 +78,7 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
         compatibilityFlags: ["nodejs_compat"],
         bindings: {
           PAYMENT_PROVIDER: "stripe",
-          DEEPSEEK_API_KEY:"mock-deepseek",GEMINI_API_KEY:"mock-gemini",
+          DEEPSEEK_API_KEY:"mock-deepseek",GEMINI_API_KEY:"mock-gemini",KIE_API_KEY:"mock-kie",
           STRIPE_SECRET_KEY: "sk_test_local_fixture",
           STRIPE_WEBHOOK_SECRET: webhookSecret,
         },
@@ -227,6 +232,17 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
       assert.equal(after.data.reading.sections.find((s) => s.id === "scripts").locked, false);
       assert.equal(after.data.reading.sections.find((s) => s.id === "scripts").bullets.length, 12);
 
+      // Reset the mock database only, to exercise a different preference.
+      await db.prepare("DELETE FROM love_ai_reports WHERE report_id=?").bind(reportId).run();
+      await db.prepare("INSERT OR REPLACE INTO love_ai_settings VALUES (1,'kie','')").run();
+      const failed=await generate();
+      assert.equal(failed.data.reflection.status,"failed");
+      const attempts=(await requests()).slice(2);
+      assert.deepEqual(attempts.map(a=>a.model),["kie","deepseek-v4-pro"]);
+      assert.ok(!JSON.stringify(attempts).includes(reportId));
+      assert.ok(!JSON.stringify(attempts).includes("qa-tradeoff"));
+      await generate();
+      assert.equal((await requests()).length,4);
       const reportHtml = await call(`/reports/${reportId}`, { cookie });
       assert.equal(reportHtml.status, 200);
 

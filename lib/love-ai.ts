@@ -1,14 +1,15 @@
+import { kieGemini } from "./kie-love";
 import { getD1, getRuntimeEnv } from "@/db/quiz-store";
 import { LOVE_ELIMINATION_ID, publicTradeoffQuiz } from "./tradeoff-quizzes";
 import { interpolateCounterText, type TradeoffSnapshot } from "./tradeoff-types";
 
-const models = { deepseek: "deepseek-v4-pro", gemini: "gemini-4-neon" };
+const models = { deepseek: "deepseek-v4-pro", gemini: "gemini-4-neon", kie: "kie/gemini-4-neon" };
 type Provider = keyof typeof models;
 type Preference = Provider | "off";
 type Settings = { preferred: Preference; guidance: string };
 const keys = () => {
-  const env = getRuntimeEnv() as { DEEPSEEK_API_KEY?: string; GEMINI_API_KEY?: string };
-  return { deepseek: env.DEEPSEEK_API_KEY?.trim(), gemini: env.GEMINI_API_KEY?.trim() };
+  const env = getRuntimeEnv() as { DEEPSEEK_API_KEY?: string; KIE_API_KEY?: string; GEMINI_API_KEY?: string };
+  return { deepseek: env.DEEPSEEK_API_KEY?.trim(), gemini: env.GEMINI_API_KEY?.trim(), kie:env.KIE_API_KEY?.trim() };
 };
 
 export async function loveSettings(save?: Settings) {
@@ -23,7 +24,7 @@ export async function loveSettings(save?: Settings) {
   const config = await db.prepare("SELECT preferred,guidance FROM love_ai_settings WHERE id=1").first<Settings>();
   const k = keys();
   return { preferred:config?.preferred ?? "deepseek", guidance:config?.guidance ?? "",
-    ready: { gemini:!!k.gemini, deepseek:!!k.deepseek } };
+    ready: { kie:!!k.kie, gemini:!!k.gemini, deepseek:!!k.deepseek } };
 }
 
 const prompt = `Write an English Love Cut reflection for the reader in 300–400 words total.
@@ -46,7 +47,7 @@ function evidence(snapshot:TradeoffSnapshot) {
   return {eliminatedInOrder:labels,finalCard:vars.survivor,followUps};
 }
 
-async function generate(provider:Provider, input:ReturnType<typeof evidence>, guidance:string) {
+async function direct(provider:Exclude<Provider,"kie">, input:ReturnType<typeof evidence>, guidance:string) {
   const endpoint = provider === "gemini" ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     : "https://api.deepseek.com/chat/completions";
   const response = await fetch(endpoint,{
@@ -61,7 +62,14 @@ async function generate(provider:Provider, input:ReturnType<typeof evidence>, gu
   const data = await response.json() as {choices?:{message:{content:string};finish_reason:string}[]};
   const choice = data.choices?.[0];
   if (!choice || choice.finish_reason!=="stop") throw new Error("Incomplete");
-  const obj = JSON.parse(choice.message.content);
+  return choice.message.content;
+}
+
+async function generate(provider:Provider,input:ReturnType<typeof evidence>,guidance:string) {
+  const content = provider==="kie"
+    ? await kieGemini(keys().kie!,prompt+"\n"+guidance,JSON.stringify(input))
+    : await direct(provider,input,guidance);
+  const obj = JSON.parse(content);
   const parts:string[] = ["pattern","tension","conversation","practice"].map(k=>obj[k]);
   if (parts.some(s=>typeof s!=="string" || s.trim().length<70 || s.length>2000 || /https?:|[<>]|\bdiagnos(?:ed|is)\b/i.test(s))
     || new Set(parts).size!==4 || !parts[0].toLowerCase().includes(input.finalCard.toLowerCase())) throw new Error("Invalid");
@@ -84,8 +92,10 @@ export async function loveReflection(reportId:string,snapshot:TradeoffSnapshot,c
   if (prior) return prior;
   const config = await loveSettings();
   if (config.preferred==="off") return null;
-  const order:Provider[] = config.preferred==="gemini"?["gemini","deepseek"]:["deepseek","gemini"];
-  const available = order.filter(p=>config.ready[p]);
+  const order:Provider[] = config.preferred==="kie" ? ["kie","deepseek","gemini"]
+    : config.preferred==="gemini" ? ["gemini","kie","deepseek"] : ["deepseek","gemini","kie"];
+  // Keep the two-attempt budget, skipping unconfigured endpoints.
+  const available = order.filter(p=>config.ready[p]).slice(0,2);
   if (!available.length) return null;
   if (!create) return {status:"available"};
   const input = evidence(snapshot);

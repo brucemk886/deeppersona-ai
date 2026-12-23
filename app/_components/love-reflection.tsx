@@ -38,7 +38,7 @@ export default function LoveReflection({id,initial}:{id:string;initial:Reflectio
         {result.parts.map((text,i)=><div key={i}><h4>{titles[i]}</h4><p>{text}</p></div>)}
       </> : result.status==="available" ? <>
         <p>Explore how your final card fits with what you tend to give up in relationships. Includes a conversation starter and one thing to try this week.</p>
-        <p>Optional and included in your purchase. By clicking below, you agree to share your card choices and follow-up answers with DeepSeek or Google Gemini, possibly both if one fails. We save the result here. Your email and payment details stay out of the request.</p>
+        <p>Optional and included in your purchase. By clicking below, you agree to share your card choices and follow-up answers with DeepSeek or Google Gemini (directly or via Kie.ai). If one service fails, another may receive the same choices. We save the result here. Your email and payment details stay out of the request.</p>
         <button type="button" className={s.btn} onClick={generate}>Generate my AI reflection</button>
       </> : <p>The optional AI reflection is unavailable. Your purchased report is ready below.</p>}
   </section>;

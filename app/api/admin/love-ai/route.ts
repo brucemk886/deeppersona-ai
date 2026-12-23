@@ -14,7 +14,7 @@ export async function PUT(request:Request) {
   try {
     requireSameOrigin(request);
     const {preferred,guidance}=await request.json() as Record<string, unknown>;
-    if ((preferred!=="off" && preferred!=="deepseek" && preferred!=="gemini") ||
+    if ((preferred!=="kie" && preferred!=="off" && preferred!=="deepseek" && preferred!=="gemini") ||
       typeof guidance!=="string" || guidance.length>800) return privateJson({error:"设置无效"},400);
     return privateJson(await loveSettings({preferred,guidance:guidance.trim()}));
   } catch(error){return paymentError(error);}

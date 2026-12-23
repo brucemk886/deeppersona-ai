@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type Options = {preferred:"gemini"|"deepseek"|"off";guidance:string;ready:Record<"gemini"|"deepseek",boolean>};
-const names = {deepseek:"DeepSeek V4 Pro",gemini:"Gemini 4 Neon",off:"关闭生成"};
+type Options = {preferred:"kie"|"gemini"|"deepseek"|"off";guidance:string;ready:Record<"kie"|"gemini"|"deepseek",boolean>};
+const names = {deepseek:"DeepSeek V4 Pro",gemini:"Gemini 4 Neon · Google 直连",kie:"Gemini 4 Neon · Kie.ai",off:"关闭生成"};
 const url="/api/admin/love-ai";
 
 export default function LoveAiPanel(){
@@ -29,10 +29,10 @@ export default function LoveAiPanel(){
   }
   return <section className="admin-card payment-settings-card" style={{marginTop:24}}>
     <h2>Love Cut · 付费报告 AI 解读</h2>
-    <p>适用于新版两档付费报告。读者主动申请后生成一次。首选模型不可用时自动尝试另一家，均失败时保留原报告。</p>
+    <p>适用于新版两档付费报告。读者主动申请后生成一次。首选通道不可用时尝试一次备用通道，均失败时保留原报告。</p>
     {config && <fieldset className="payment-provider-options" disabled={saving}>
-      <legend>首选模型</legend>
-      {(["deepseek","gemini","off"] as const).map(id=><label key={id} className={"payment-provider-option"+(config.preferred===id?" selected":"")}>
+      <legend>首选模型与通道</legend>
+      {(["deepseek","gemini","kie","off"] as const).map(id=><label key={id} className={"payment-provider-option"+(config.preferred===id?" selected":"")}>
         <input type="radio" name="love-model" checked={config.preferred===id}
           onChange={()=>{setConfig({...config,preferred:id});setNote("");}}/>
         <span>{names[id]}{id!=="off" && <small style={{display:"block"}}>{config.ready[id]?"密钥已配置":"缺少密钥，自动跳过"}</small>}</span>
