@@ -148,7 +148,7 @@ test('Lemon Squeezy checkout, signed delivery, two tiers and refunds', async t =
     });
     await t.test('admin switch persists, rejects unauthorized requests, routes new orders and preserves pending Lemon checkouts',async()=>{
       const issued=String(Math.floor(Date.now()/1000));
-      const cookie='deeppersona_admin='+issued+'.'+createHmac('sha256','settings-fixture').update('admin.'+issued).digest('hex');
+      const cookie='deeppersona_admin='+issued+'.'+createHmac('sha256','settings-fixture').update('admin-otp.'+issued).digest('hex');
       const change=(provider,extra={})=>call('/api/admin/settings',{cookie,method:'PUT',body:{provider},...extra});
       assert.equal((await call('/api/admin/settings')).status,401);
       assert.equal((await change('stripe',{cookie:''})).status,401);

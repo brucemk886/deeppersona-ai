@@ -39,7 +39,7 @@ test("homepage management, independent quiz, frozen reports and paid access", as
       issuedAt +
       "." +
       createHmac("sha256", "catalog-local-fixture")
-        .update("admin." + issuedAt)
+        .update("admin-otp." + issuedAt)
         .digest("hex");
     const request = async (
       path,

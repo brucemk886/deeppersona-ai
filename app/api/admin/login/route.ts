@@ -1,31 +1,52 @@
 import { adminCookie, createAdminSession, isCorrectAdminCredential } from "@/app/admin-auth";
+import { allowAttempt, consumeCode, requestCode } from "@/app/admin-access";
 
-function safeReturnTo(value: string | null): string { return value && value.startsWith("/") && !value.startsWith("//") ? value : "/admin"; }
+const challenge = "deeppersona_login_challenge";
 
-function sessionCookie(value: string, request: Request, maxAge = adminCookie.maxAge) {
+function cookie(request: Request, name: string, value: string, age: number) {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `${adminCookie.name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly${secure}; SameSite=Strict`;
+  return name + "=" + value + "; Path=/; Max-Age=" + age + "; HttpOnly; SameSite=Strict" + secure;
+}
+
+function move(request: Request, path: string) {
+  return new Response(null, {status: 303, headers: {
+    Location: new URL(path, request.url).href, "Cache-Control": "no-store",
+  }});
 }
 
 export async function POST(request: Request) {
+  if (request.headers.get("origin") !== new URL(request.url).origin) return new Response(null, {status:403});
   const form = await request.formData();
-  const username = typeof form.get("username") === "string" ? String(form.get("username")) : "";
-  const password = typeof form.get("password") === "string" ? String(form.get("password")) : "";
-  const returnTo = safeReturnTo(new URL(request.url).searchParams.get("return_to"));
-  if (!isCorrectAdminCredential(username, password)) return new Response(null, { status: 303, headers: { Location: new URL(`/admin/login?error=1&return_to=${encodeURIComponent(returnTo)}`, request.url).toString() } });
-  const response = new Response(null, { status: 303, headers: { Location: new URL(returnTo, request.url).toString() } });
-  response.headers.append("Set-Cookie", sessionCookie(await createAdminSession(), request));
+  const verify = form.get("step") === "verify";
+  const fail = (error: string) => move(request, "/admin/login?error=" + error + (verify ? "&step=verify" : ""));
+  try {
+    if (!await allowAttempt(request, verify)) return fail("limit");
+    if (!verify) {
+      if (!isCorrectAdminCredential(String(form.get("username")), String(form.get("password")))) return fail("credentials");
+      const result = await requestCode(String(form.get("email")).trim().toLowerCase());
+      if (!result.id) return fail(result.error || "delivery");
+      const response = move(request, "/admin/login?step=verify");
+      response.headers.append("Set-Cookie", cookie(request, challenge, result.id, 300));
+      return response;
+    }
+    const id = request.headers.get("cookie")?.match(/(?:^|;\s*)deeppersona_login_challenge=([^;]+)/)?.[1];
+    if (!id || !await consumeCode(id, String(form.get("code")).trim())) return fail("code");
+    const response = move(request, "/admin");
+    response.headers.append("Set-Cookie", cookie(request, challenge, "", 0));
+    response.headers.append("Set-Cookie", cookie(request, adminCookie.name, await createAdminSession(), adminCookie.maxAge));
+    return response;
+  } catch { return fail("unavailable"); }
+}
+
+function clear(request: Request, response: Response) {
+  for (const name of [adminCookie.name, challenge]) response.headers.append("Set-Cookie", cookie(request, name, "", 0));
   return response;
 }
 
 export function DELETE(request: Request) {
-  const response = Response.json({ ok: true });
-  response.headers.append("Set-Cookie", sessionCookie("", request, 0));
-  return response;
+  return clear(request, Response.json({ok:true}));
 }
 
 export function GET(request: Request) {
-  const response = new Response(null, { status: 303, headers: { Location: new URL("/admin/login", request.url).toString() } });
-  response.headers.append("Set-Cookie", sessionCookie("", request, 0));
-  return response;
+  return clear(request, move(request, "/admin/login"));
 }

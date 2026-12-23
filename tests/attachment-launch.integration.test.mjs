@@ -43,7 +43,7 @@ test('launch report lifecycle, owned view events and edition funnel use actual p
  assert.equal((await call('/api/reports/'+id,{cookie})).data.deepResult.launchReport.answers[0].prompt,qs[0].prompt);
  assert.equal((await db.prepare('SELECT snapshot_json FROM quiz_reports WHERE id=?').bind(id).first()).snapshot_json,frozen);
  assert.equal((await call(`/api/reports/${id}/viewed`,{cookie,body:{view:'full'}})).status,200);
- const issued=String(Math.floor(Date.now()/1000)),admin='deeppersona_admin='+issued+'.'+createHmac('sha256','launch-local-only').update('admin.'+issued).digest('hex');
+ const issued=String(Math.floor(Date.now()/1000)),admin='deeppersona_admin='+issued+'.'+createHmac('sha256','launch-local-only').update('admin-otp.'+issued).digest('hex');
  const stats=await call('/api/admin/stats?range=all',{cookie:admin});assert.equal(stats.status,200,JSON.stringify(stats.data));
  const traffic=stats.data.traffic;assert.ok(traffic,'admin includes traffic analytics');
  const cohort=traffic.editions.find(e=>e.edition==='attachment-launch-v1');assert.ok(cohort);assert.equal(cohort.started,1);assert.equal(cohort.result_viewed,1);assert.equal(cohort.paid,1);assert.equal(cohort.paid_opened,1);

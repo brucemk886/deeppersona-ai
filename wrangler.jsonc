@@ -9,6 +9,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "ratelimits": [
+    { "name": "ADMIN_LOGIN_RATE_LIMIT", "namespace_id": "2026122301", "simple": { "limit": 5, "period": 60 } },
     { "name": "CHECKOUT_RATE_LIMIT", "namespace_id": "2026090801", "simple": { "limit": 30, "period": 60 } }
   ],
   "routes": [
@@ -21,7 +22,7 @@
       "custom_domain": true
     }
   ],
-  "services": [{ "binding": "FACTORY_LINKS", "service": "tiktok-factory" }],
+  "services": [{ "binding": "ADMIN_MAILER", "service": "deeppersona-report-mailer" }, { "binding": "FACTORY_LINKS", "service": "tiktok-factory" }],
   "d1_databases": [
     {
       "binding": "DB",

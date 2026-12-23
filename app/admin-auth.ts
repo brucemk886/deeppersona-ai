@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getRuntimeEnv } from "@/db/quiz-store";
 
 const COOKIE_NAME = "deeppersona_admin";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+const SESSION_MAX_AGE = 60 * 60 * 12;
 
 type AdminRuntimeEnv = { ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_USERNAME?: string };
 
@@ -13,7 +13,7 @@ function credentials() {
   return { password: env.ADMIN_PASSWORD, secret: env.ADMIN_SESSION_SECRET, username: env.ADMIN_USERNAME || "admin" };
 }
 
-async function hmac(value: string, secret: string): Promise<string> {
+export async function hmac(value: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
   return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -28,7 +28,7 @@ function constantTimeEqual(left: string, right: string): boolean {
 
 export async function createAdminSession(): Promise<string> {
   const issuedAt = Math.floor(Date.now() / 1000).toString();
-  return `${issuedAt}.${await hmac(`admin.${issuedAt}`, credentials().secret)}`;
+  return `${issuedAt}.${await hmac(`admin-otp.${issuedAt}`, credentials().secret)}`;
 }
 
 export async function isValidAdminSession(value: string | undefined): Promise<boolean> {
@@ -37,7 +37,7 @@ export async function isValidAdminSession(value: string | undefined): Promise<bo
   if (!issuedAt || !signature || extra || !/^\d+$/.test(issuedAt)) return false;
   const age = Math.floor(Date.now() / 1000) - Number(issuedAt);
   if (age < -60 || age > SESSION_MAX_AGE) return false;
-  try { return constantTimeEqual(signature, await hmac(`admin.${issuedAt}`, credentials().secret)); } catch { return false; }
+  try { return constantTimeEqual(signature, await hmac(`admin-otp.${issuedAt}`, credentials().secret)); } catch { return false; }
 }
 
 export async function isAdminRequest(request: Request): Promise<boolean> {
