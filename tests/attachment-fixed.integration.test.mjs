@@ -1,3 +1,4 @@
+import { adminSession } from "./admin-fixture.mjs";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync,readFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ test('fixed V2 managed lifecycle: private templates, immutable reports, retained
  const base=new URL(await mf.ready).origin,db=await mf.getD1Database('DB');
  const call=async(path,{body,cookie,origin=base,method}={})=>{const res=await fetch(base+path,{method:method??(body===undefined?'GET':'POST'),headers:{origin,'content-type':'application/json',...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(20000)});return {status:res.status,headers:res.headers,data:await res.json()};};
  const old=(await call('/api/questions?test=attachment-style')).data.questions;
- const issued=String(Math.floor(Date.now()/1000)),admin='deeppersona_admin='+issued+'.'+createHmac('sha256','fixed-local-fixture').update('admin-otp.'+issued).digest('hex');
+ const admin = await adminSession(db,"fixed-local-fixture");
  for(const statement of readFileSync('db/releases/2026-10-08-attachment-fixed-v2.sql','utf8').split(/\n\n+/).filter(s=>s.trim()&&!s.startsWith('--')))await db.prepare(statement).run();
  const qs=(await call('/api/questions?test=attachment-style')).data.questions;assert.equal(qs.length,20);assert.ok(qs.every(q=>q.reportConfig?.version==='attachment-fixed-v2'));assert.ok(qs.every(q=>q.options.every(o=>!o.fixed&&o.optionId)));
  assert.equal((await call('/api/admin/fixed-reports')).status,401);assert.equal((await call('/api/admin/fixed-reports/preview',{body:{choices:{}}})).status,401);

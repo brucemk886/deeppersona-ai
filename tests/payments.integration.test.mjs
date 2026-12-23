@@ -1,3 +1,4 @@
+import { adminSession } from "./admin-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
@@ -129,8 +130,7 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
       await mailer.fetch('http://mailer/'); await mailer.fetch('http://mailer/');
       const emails=await (await mock.fetch('http://mock/__mails')).json();
       assert.equal(emails.length,1); assert.deepEqual(emails[0].to,[r.body.email]);
-      const issuedAt = String(Math.floor(Date.now()/1000));
-      const adminCookie = 'deeppersona_admin=' + issuedAt + '.' + createHmac('sha256','local-admin-fixture').update('admin-otp.'+issuedAt).digest('hex');
+      const adminCookie = await adminSession(db,"local-admin-fixture");
       assert.equal((await call('/api/admin/report-emails')).status,401);
       assert.equal((await call('/api/admin/report-emails',{body:{reportId:r.id}})).status,401);
       assert.equal((await call('/api/admin/report-emails',{cookie:adminCookie,body:{reportId:r.id},origin:'https://evil.example'})).status,403);
@@ -344,8 +344,7 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
     });
 
     await t.test("admin soft deletion preserves reports and live order metrics exclude test orders", async () => {
-      const issuedAt = String(Math.floor(Date.now()/1000));
-      const adminCookie = 'deeppersona_admin=' + issuedAt + '.' + createHmac('sha256','local-admin-fixture').update('admin-otp.'+issuedAt).digest('hex');
+      const adminCookie = await adminSession(db,"local-admin-fixture");
       const preview = await save(0);
       const patch = (deleted, cookie = adminCookie, origin = base) => fetch(base + '/api/admin/email-users', {method:'PATCH',headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify({sessionId:preview.body.sessionId,deleted})});
       assert.equal((await patch(true, '')).status,401);
@@ -380,8 +379,7 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
     });
 
     await t.test("traffic counts anonymous views once per event and excludes marked sessions without treating one answer as completion", async () => {
-      const issuedAt=String(Math.floor(Date.now()/1000));
-      const cookie='deeppersona_admin='+issuedAt+'.'+createHmac('sha256','local-admin-fixture').update('admin-otp.'+issuedAt).digest('hex');
+      const cookie = await adminSession(db,"local-admin-fixture");
       const stats=async()=>(await call('/api/admin/stats',{cookie})).data.traffic;
       const page={anonymous:true,id:crypto.randomUUID(),page:'/tests'};
       const before=await stats();
@@ -411,8 +409,7 @@ test("report payments: authorization, pricing, delivery and refunds", async (t) 
     });
 
     await t.test("astro edition keeps sandbox page behavior while counting only live orders as sales", async () => {
-      const issuedAt=String(Math.floor(Date.now()/1000));
-      const cookie='deeppersona_admin='+issuedAt+'.'+createHmac('sha256','local-admin-fixture').update('admin-otp.'+issuedAt).digest('hex');
+      const cookie = await adminSession(db,"local-admin-fixture");
       const sessionId=crypto.randomUUID(), profileId=crypto.randomUUID(), reportId=crypto.randomUUID(), orderId=crypto.randomUUID();
       const event={sessionId,testId:'astro-reading',source:'direct'};
       for (const eventName of ['session_started','quiz_started','email_gate_viewed','result_viewed','checkout_started']) {

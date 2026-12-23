@@ -1,3 +1,4 @@
+import { adminSession } from "./admin-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHmac } from "node:crypto";
@@ -33,14 +34,7 @@ test("homepage management, independent quiz, frozen reports and paid access", as
   try {
     const base = new URL(await mf.ready).origin;
     const db = await mf.getD1Database("DB", "editor");
-    const issuedAt = String(Math.floor(Date.now() / 1000));
-    const cookie =
-      "deeppersona_admin=" +
-      issuedAt +
-      "." +
-      createHmac("sha256", "catalog-local-fixture")
-        .update("admin-otp." + issuedAt)
-        .digest("hex");
+    const cookie = await adminSession(db,"catalog-local-fixture");
     const request = async (
       path,
       {

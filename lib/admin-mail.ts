@@ -16,7 +16,7 @@ export async function sendLoginMail(request: Request, env: { RESEND_API_KEY?: st
   if (request.method !== "POST" || request.url !== "https://mailer.internal/admin-code") return new Response(null, { status: 404 });
   if (!env.RESEND_API_KEY || !env.REPORT_EMAIL_FROM) return new Response(null, { status: 503 });
   try {
-    const { email, code, id } = await request.json() as Record<string, string>;
+    const { email, code, id, reset } = await request.json() as {email:string;code:string;id:string;reset:boolean};
     if (typeof email !== "string" || !await adminRecipient(email) ||
         typeof code !== "string" || !/^\d{6}$/.test(code) || !/^[a-f0-9-]{36}$/.test(id)) {
       return new Response(null, { status: 400 });
@@ -25,8 +25,8 @@ export async function sendLoginMail(request: Request, env: { RESEND_API_KEY?: st
       method: "POST",
       headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "login/" + id },
       body: JSON.stringify({
-        from: env.REPORT_EMAIL_FROM, to: [email], subject: "DeepPersona AI 后台登录验证码",
-        text: "本次登录验证码为 " + code + "，5 分钟内有效，仅可使用一次。请勿转发。若非本人操作，请立即更换后台密码。",
+        from: env.REPORT_EMAIL_FROM, to: [email], subject: reset ? "DeepPersona AI 后台设置密码验证码" : "DeepPersona AI 后台登录验证码",
+        text: (reset ? "此验证码可设置或重置后台密码，仅在您主动申请时使用。验证码为 " : "本次登录验证码为 ") + code + "，5 分钟内有效，仅可使用一次。请勿转发。若非本人操作，请立即更换后台密码。",
       }),
       signal: AbortSignal.timeout(10000),
     });

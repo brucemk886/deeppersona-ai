@@ -1,3 +1,4 @@
+import { adminSession } from "./admin-fixture.mjs";
 import { buildSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -147,8 +148,7 @@ test('Lemon Squeezy checkout, signed delivery, two tiers and refunds', async t =
       assert.equal((await state(r)).data.unlocked,true);
     });
     await t.test('admin switch persists, rejects unauthorized requests, routes new orders and preserves pending Lemon checkouts',async()=>{
-      const issued=String(Math.floor(Date.now()/1000));
-      const cookie='deeppersona_admin='+issued+'.'+createHmac('sha256','settings-fixture').update('admin-otp.'+issued).digest('hex');
+      const cookie = await adminSession(db,"settings-fixture");
       const change=(provider,extra={})=>call('/api/admin/settings',{cookie,method:'PUT',body:{provider},...extra});
       assert.equal((await call('/api/admin/settings')).status,401);
       assert.equal((await change('stripe',{cookie:''})).status,401);

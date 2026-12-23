@@ -544,7 +544,7 @@ export function AdminDashboard({
         </nav>
         <div className="admin-account">
           <span className="account-avatar">{adminEmail.slice(0, 1).toUpperCase()}</span>
-          <span><strong>管理员</strong><small>{adminEmail}</small></span>
+          <span><strong>管理员</strong><small><a href="/admin/login?mode=reset">修改密码</a></small></span>
           <a href={signOutPath} title="退出登录">↗</a>
         </div>
       </aside>

@@ -1,58 +1,51 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getRuntimeEnv } from "@/db/quiz-store";
+import { getD1, getRuntimeEnv } from "@/db/quiz-store";
+import { createHmac } from "node:crypto";
 
-const COOKIE_NAME = "deeppersona_admin";
-const SESSION_MAX_AGE = 60 * 60 * 12;
+export const adminCookie = { name: "deeppersona_admin", maxAge: 43200 };
 
-type AdminRuntimeEnv = { ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_USERNAME?: string };
-
-function credentials() {
-  const env = getRuntimeEnv() as AdminRuntimeEnv;
-  if (!env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) throw new Error("管理员登录尚未完成配置。");
-  return { password: env.ADMIN_PASSWORD, secret: env.ADMIN_SESSION_SECRET, username: env.ADMIN_USERNAME || "admin" };
+export function digest(value: string) {
+  const secret = getRuntimeEnv().ADMIN_SESSION_SECRET;
+  if (!secret) throw new Error("Admin session secret missing");
+  return createHmac("sha256", secret).update(value).digest("hex");
 }
 
-export async function hmac(value: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
+export async function adminDB() {
+  const db = getD1();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS admin_accounts (
+    recipient TEXT PRIMARY KEY, password TEXT, session_hash TEXT, expires INTEGER,
+    challenge TEXT, purpose TEXT, proof TEXT, issued INTEGER, attempts INTEGER
+  )`).run();
+  return db;
 }
 
-function constantTimeEqual(left: string, right: string): boolean {
-  if (left.length !== right.length) return false;
-  let result = 0;
-  for (let index = 0; index < left.length; index += 1) result |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  return result === 0;
+function session(request: Request) {
+  return request.headers.get("cookie")?.match(/(?:^|;\s*)deeppersona_admin=([^;]+)/)?.[1];
 }
 
-export async function createAdminSession(): Promise<string> {
-  const issuedAt = Math.floor(Date.now() / 1000).toString();
-  return `${issuedAt}.${await hmac(`admin-otp.${issuedAt}`, credentials().secret)}`;
+async function valid(token?: string) {
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return false;
+  const db = await adminDB();
+  return !!await db.prepare("SELECT 1 FROM admin_accounts WHERE session_hash=? AND expires>?")
+    .bind(digest("session:" + token), Date.now()).first();
 }
 
-export async function isValidAdminSession(value: string | undefined): Promise<boolean> {
-  if (!value) return false;
-  const [issuedAt, signature, extra] = value.split(".");
-  if (!issuedAt || !signature || extra || !/^\d+$/.test(issuedAt)) return false;
-  const age = Math.floor(Date.now() / 1000) - Number(issuedAt);
-  if (age < -60 || age > SESSION_MAX_AGE) return false;
-  try { return constantTimeEqual(signature, await hmac(`admin-otp.${issuedAt}`, credentials().secret)); } catch { return false; }
+export async function revoke(request: Request) {
+  const token = session(request);
+  if (token && /^[a-f0-9]{64}$/.test(token)) {
+    const db = await adminDB();
+    await db.prepare("UPDATE admin_accounts SET session_hash=NULL WHERE session_hash=?")
+      .bind(digest("session:" + token)).run();
+  }
 }
 
-export async function isAdminRequest(request: Request): Promise<boolean> {
-  const value = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`))?.[1];
-  return isValidAdminSession(value);
+export function isAdminRequest(request: Request) {
+  return valid(session(request));
 }
 
-export async function requireAdmin(returnTo = "/admin"): Promise<void> {
-  const store = await cookies();
-  if (await isValidAdminSession(store.get(COOKIE_NAME)?.value)) return;
-  redirect(`/admin/login?return_to=${encodeURIComponent(returnTo)}`);
+export async function requireAdmin(returnTo = "/admin") {
+  if (!await valid((await cookies()).get(adminCookie.name)?.value)) {
+    redirect("/admin/login?return_to=" + encodeURIComponent(returnTo));
+  }
 }
-
-export function isCorrectAdminCredential(username: string, password: string): boolean {
-  try { const configured = credentials(); return constantTimeEqual(username, configured.username) && constantTimeEqual(password, configured.password); } catch { return false; }
-}
-
-export const adminCookie = { name: COOKIE_NAME, maxAge: SESSION_MAX_AGE };
