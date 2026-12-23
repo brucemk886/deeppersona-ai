@@ -1,3 +1,4 @@
+import { PasswordField } from "./password-field";
 import { BrandLogo } from "@/app/_components/brand";
 import Link from "next/link";
 
@@ -28,12 +29,12 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
         <input type="hidden" name="step" value="verify" />
         <label>邮箱验证码<input autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} name="code" required /></label>
         {reset && <>
-          <label>新密码（至少 12 位）<input name="newPassword" autoComplete="new-password" type="password" minLength={12} maxLength={256} required /></label>
-          <label>确认新密码<input name="confirm" autoComplete="new-password" type="password" minLength={12} maxLength={256} required /></label>
+          <PasswordField name="newPassword" label="新密码" />
+          <PasswordField name="confirm" label="确认新密码" />
         </>}
       </> : <>
         <label>管理员邮箱<input type="email" autoComplete="email" name="email" required /></label>
-        {!reset && <label>密码<input autoComplete="current-password" name="password" required type="password" /></label>}
+        {!reset && <PasswordField name="password" label="密码" />}
       </>}
       <button className="admin-primary-button" type="submit">{verify ? reset ? "保存密码并登录 →" : "验证并登录 →" : "发送验证码 →"}</button>
     </form>
