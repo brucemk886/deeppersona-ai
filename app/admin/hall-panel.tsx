@@ -9,6 +9,7 @@ import {
 } from "@/lib/hall";
 import { compressCover } from "@/lib/hall-image";
 import { readCards, exportCards } from "@/lib/hall-sheet";
+import { quizNumber } from "@/lib/test-search";
 import { QuizCover } from "../_components/quiz-cover";
 import s from "./hall-panel.module.css";
 
@@ -59,7 +60,7 @@ export function HallPanel({
     return () => ac.abort();
   }, []);
   const filtered = rows.filter((r) =>
-    [r.id, r.title, r.category]
+    [r.id, r.title, r.category, r.number ? quizNumber(r.number) : ""]
       .join(" ")
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
@@ -123,7 +124,7 @@ export function HallPanel({
         <div>
           <h1>首页与测试管理</h1>
           <p>
-            按排序值从小到大展示。下架后同时移出推荐位和独立入口，已购报告保留。
+            按排序值从小到大展示。编号是用户在首页搜索用的，改排序不影响编号；视频里用过的编号请不要再改。下架后同时移出推荐位和独立入口，已购报告保留。
           </p>
         </div>
         <a href="/" target="_blank" rel="noreferrer">
@@ -186,6 +187,22 @@ export function HallPanel({
                   value={draft.position}
                   onChange={(e) =>
                     edit({ ...draft, position: +e.target.value })
+                  }
+                />
+              </label>
+              <label>
+                编号{" "}
+                <input
+                  type="number"
+                  min="1"
+                  max="999"
+                  placeholder="上架时自动分配"
+                  value={draft.number ?? ""}
+                  onChange={(e) =>
+                    edit({
+                      ...draft,
+                      number: e.target.value ? +e.target.value : undefined,
+                    })
                   }
                 />
               </label>
@@ -293,6 +310,7 @@ export function HallPanel({
           <div className={s.review}>
             {pending.map((r) => (
               <p key={r.id}>
+                {r.number ? quizNumber(r.number) + " · " : ""}
                 {r.id} · {r.title} · {r.category} ·{" "}
                 {r.prompt ? 1 + (r.more?.length ?? 0) + " 题 · " : ""}封面{" "}
                 {r.upload || r.image ? "自定义" : r.cover} · 排序 {r.position} ·{" "}
@@ -347,12 +365,12 @@ export function HallPanel({
           支持 Excel 首张工作表、UTF-8 CSV，每批最多 40 行。开关填 1 / 0，封面
           0–20。新 ID 新建免费文字测试，每题一行，续行只填相同
           ID、题目、选项和可选的解读。四个选项与对应的四条解读分别用 |
-          分隔。已有 ID 请留空题目、选项和解读，更换封面编号会移除自定义图。
+          分隔。已有 ID 请留空题目、选项和解读，更换封面编号会移除自定义图。编号列留空则保持原编号，新测试上架时自动分配。
         </p>
         <div className={s.line}>
           <input
             type="search"
-            placeholder="搜索标题 / ID / 分区"
+            placeholder="搜索编号 / 标题 / ID / 分区"
             value={search}
             onChange={(e) => {
               searchFor(e.target.value);
@@ -417,6 +435,7 @@ export function HallPanel({
                     }
                   />
                 </th>
+                <th>编号</th>
                 <th>封面</th>
                 <th>测试</th>
                 <th>分区</th>
@@ -442,6 +461,7 @@ export function HallPanel({
                       }
                     />
                   </td>
+                  <td>{r.number ? quizNumber(r.number) : "—"}</td>
                   <td>
                     <div className={s.thumb}>
                       <QuizCover image={r.image} cover={r.cover} />

@@ -1,29 +1,31 @@
-export type SearchableTest = {
-  id: string;
-  position: number;
-  title: string;
-};
+type Searchable = { title: string; category: string; number?: number };
 
-export function matchTestByQuery<T extends SearchableTest>(query: string, tests: T[]): T | null {
-  const normalized = query.trim().toLowerCase().replace(/^#/, "");
-  if (!normalized) return null;
+export const quizNumber = (n: number) => String(n).padStart(2, "0");
 
-  const digits = normalized.replace(/\s+/g, "");
-  if (/^\d{1,2}$/.test(digits)) {
-    const number = Number.parseInt(digits, 10);
-    const byIndex = tests[number - 1];
-    if (byIndex) return byIndex;
-    return tests.find((test) => test.position === number) ?? null;
-  }
+/** "04", "4", "#04", "No. 4" and "quiz 4" all mean quiz 4. */
+export function parseQuizNumber(query: string): number | null {
+  const digits = query
+    .normalize("NFKC")
+    .trim()
+    .match(/^(?:(?:quiz|test|number|no\.?)\s*)?#?\s*(\d{1,3})$/i)?.[1];
+  return digits && +digits > 0 ? +digits : null;
+}
 
-  const exactId = tests.find((test) => test.id.toLowerCase() === normalized);
-  if (exactId) return exactId;
-
-  const matches = tests.filter((test) =>
-    test.id.toLowerCase().includes(normalized) || test.title.toLowerCase().includes(normalized),
-  );
-  if (matches.length === 1) return matches[0];
-  return matches.find((test) =>
-    test.title.toLowerCase().startsWith(normalized) || test.id.toLowerCase().startsWith(normalized),
-  ) ?? null;
+/** A number finds the quiz carrying it. Anything else, or a number nobody carries, searches titles. */
+export function searchQuizzes<T extends Searchable>(query: string, cards: T[]) {
+  const number = parseQuizNumber(query);
+  const exact =
+    number === null ? undefined : cards.find((c) => c.number === number);
+  const words = query.normalize("NFKC").trim().toLowerCase();
+  return {
+    number,
+    exact,
+    items: exact
+      ? [exact]
+      : words
+        ? cards.filter((c) =>
+            [c.title, c.category].join(" ").toLowerCase().includes(words),
+          )
+        : cards,
+  };
 }

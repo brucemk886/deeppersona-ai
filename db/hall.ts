@@ -3,6 +3,7 @@ import { astroId, toCard, validCard, type CardEdit } from "@/lib/hall";
 import { isTradeoffQuizId } from "@/lib/tradeoff-quizzes";
 import { PaymentError } from "@/lib/payment-http";
 import { catalogOption } from "@/lib/public-quiz";
+import { quizNumber } from "@/lib/test-search";
 
 export async function getHall() {
   const tests = await listTests(true);
@@ -27,6 +28,25 @@ export async function editHall(rows: CardEdit[], before: CardEdit[]) {
     throw new PaymentError("请检查字段和重复 ID，每次最多保存 40 项。");
   const current = await getHall();
   const db = getD1();
+  // A blank number keeps the current one. A quiz going live without one gets the next free number.
+  const numbers = new Map(current.map((t) => [t.id, t.number]));
+  for (const row of rows)
+    if (row.number !== undefined) numbers.set(row.id, row.number);
+  for (const row of rows)
+    if (row.active && !numbers.get(row.id))
+      numbers.set(
+        row.id,
+        Math.max(0, ...[...numbers.values()].map((n) => n ?? 0)) + 1,
+      );
+  const owners = new Map<number, string>();
+  for (const [id, number] of numbers) {
+    if (!number) continue;
+    if (owners.has(number))
+      throw new PaymentError(
+        `编号 ${quizNumber(number)} 重复：${owners.get(number)} 和 ${id}。`,
+      );
+    owners.set(number, id);
+  }
   const statements = rows.flatMap((row) => {
     const old = current.find((t) => t.id === row.id);
     const expected = before.find((t) => t?.id === row.id);
@@ -82,6 +102,7 @@ export async function editHall(rows: CardEdit[], before: CardEdit[]) {
       category,
       cover,
       banner,
+      number: numbers.get(id),
       reading: old?.reading ?? true,
     });
     if (old) {

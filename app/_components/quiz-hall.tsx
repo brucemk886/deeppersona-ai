@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { type Card, categories, quizPath } from "@/lib/hall";
+import { quizNumber, searchQuizzes } from "@/lib/test-search";
 import { currentAttribution } from "@/lib/traffic";
 import { QuizCover } from "./quiz-cover";
 import s from "./quiz-hall.module.css";
@@ -120,7 +121,6 @@ function Slider({ cards, href }: { cards: Card[]; href: (c: Card) => string }) {
 export function QuizHall({ cards }: { cards: Card[] }) {
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
-  const [show, setShow] = useState(false);
   const [query, setQuery] = useState("");
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -146,15 +146,12 @@ export function QuizHall({ cards }: { cards: Card[] }) {
       ),
     ),
   ];
-  const found = cards.filter(
-    (c) =>
-      (!group || group === "All" || c.category === group) &&
-      (!search ||
-        [c.title, c.category]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.trim().toLowerCase())),
-  );
+  // A search looks through every quiz, whatever category was open before.
+  const searching = search.trim().length > 0;
+  const { number, exact, items } = searchQuizzes(search, cards);
+  const found = searching
+    ? items
+    : cards.filter((c) => !group || group === "All" || c.category === group);
   function section(title: string, items: Card[], more = false) {
     return items.length ? (
       <section className={s.shelf}>
@@ -171,6 +168,7 @@ export function QuizHall({ cards }: { cards: Card[] }) {
             <a href={href(a)} key={a.id}>
               <div>
                 <QuizCover cover={a.cover} image={a.image} />
+                {a.number && <b>{quizNumber(a.number)}</b>}
               </div>
               <strong>{a.title}</strong>
               <small>{a.category}</small>
@@ -185,16 +183,6 @@ export function QuizHall({ cards }: { cards: Card[] }) {
       <div className={s.inner}>
         <header>
           <h1>DeepPersona</h1>
-          <button
-            aria-label="Search"
-            aria-expanded={show}
-            onClick={() => {
-              setShow(!show);
-              setSearch("");
-            }}
-          >
-            {icon("M21 21l-5-5 M18 10a8 8 0 1 1-16 0a8 8 0 1 1 16 0")}
-          </button>
           <details>
             <summary aria-label="Menu">{icon("M3 7H21M3 17H21")}</summary>
             <div>
@@ -204,20 +192,31 @@ export function QuizHall({ cards }: { cards: Card[] }) {
             </div>
           </details>
         </header>
-        {show && (
+        <form
+          role="search"
+          className={s.search}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const only = exact ?? (items.length === 1 ? items[0] : undefined);
+            if (searching && only) location.assign(href(only));
+          }}
+        >
+          {icon("M21 21l-5-5 M18 10a8 8 0 1 1-16 0a8 8 0 1 1 16 0", 20)}
           <input
-            autoFocus
             type="search"
-            aria-label="Search quizzes"
-            placeholder="Search quizzes"
+            enterKeyHint="go"
+            autoComplete="off"
+            aria-label="Search by quiz number or name"
+            placeholder="Quiz number, like 04"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-        )}
-        {!search && (
+          <button>Go</button>
+        </form>
+        {!searching && (
           <Slider cards={cards.filter((c) => c.banner)} href={href} />
         )}
-        <nav aria-label="Quiz categories">
+        {!searching && <nav aria-label="Quiz categories">
           {cats.map((v) => {
             const i = v
               ? categories.indexOf(v) < 0
@@ -248,15 +247,33 @@ export function QuizHall({ cards }: { cards: Card[] }) {
               </button>
             );
           })}
-        </nav>
-        {!found.length ? (
-          <p>
-            {cards.length
-              ? "No quizzes match your search."
-              : "No quizzes are available right now."}
-          </p>
-        ) : search || group ? (
-          section(search ? "Search results" : group + " quizzes", found)
+        </nav>}
+        {searching && exact ? (
+          <section aria-label="Your quiz" className={s.match}>
+            <a className={s.hero} href={href(exact)}>
+              <div className={s.backdrop}>
+                <QuizCover cover={exact.cover} image={exact.image} />
+              </div>
+              <em>Quiz {quizNumber(exact.number!)}</em>
+              <strong className={exact.title.length > 25 ? s.long : ""}>
+                {exact.title}
+              </strong>
+              <span>Start quiz {icon("M4 12h16m-6-6 6 6-6 6", 17)}</span>
+            </a>
+          </section>
+        ) : searching && !found.length ? (
+          <>
+            <p role="status">
+              {number
+                ? `There is no quiz ${quizNumber(number)} yet. Here are all the quizzes.`
+                : "No quizzes match your search. Here are all the quizzes."}
+            </p>
+            {section("All quizzes", cards)}
+          </>
+        ) : !found.length ? (
+          <p>No quizzes are available right now.</p>
+        ) : searching || group ? (
+          section(searching ? "Search results" : group + " quizzes", found)
         ) : (
           <>
             {section(

@@ -11,6 +11,8 @@ export type Card = {
   active: boolean;
   featured: boolean;
   banner: boolean;
+  /** Public quiz number. Videos refer to it, so it never follows the sort order. */
+  number?: number;
 };
 export type HallQuestion = {
   prompt: string;
@@ -39,6 +41,13 @@ export const astroId = "astro-reading";
 export const categories = ["Love", "Zodiac", "Personality", "Visual"];
 export const available = (t: QuizTest) =>
   t.active && (t.id === astroId || isTradeoffQuizId(t.id) || !!t.questionCount);
+// Numbers of the quizzes that were live before numbering. A number saved in the admin wins.
+const launchNumbers: Record<string, number> = {
+  "attachment-style": 1,
+  "love-elimination": 2,
+  "life-elimination": 3,
+  [astroId]: 4,
+};
 export const quizPath = (id: string) => "/quiz/" + encodeURIComponent(id);
 
 export function toCard(test: QuizTest): Card {
@@ -55,6 +64,7 @@ export function toCard(test: QuizTest): Card {
     image: home?.image,
     cover: home?.cover ?? (id === "attachment-style" ? 17 : 0),
     banner: home?.banner ?? false,
+    number: home?.number ?? launchNumbers[id],
   };
 }
 
@@ -78,6 +88,10 @@ export function validCard(row: CardEdit) {
     Number.isSafeInteger(row.position) &&
     row.position >= 0 &&
     row.position <= 9999999 &&
+    (row.number === undefined ||
+      (Number.isSafeInteger(row.number) &&
+        row.number > 0 &&
+        row.number <= 999)) &&
     [row.active, row.featured, row.banner].every(
       (v) => typeof v === "boolean",
     ) &&

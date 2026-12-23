@@ -113,6 +113,25 @@ test("homepage management, independent quiz, frozen reports and paid access", as
     assert.equal((await put([card])).status, 200);
     const original = (await get()).find((t) => t.id === card.id);
     assert.equal(original.count, 1);
+    // Quizzes live before numbering keep 01-04; a new one gets the next free number.
+    const numbers = async () =>
+      Object.fromEntries((await get()).map((t) => [t.id, t.number]));
+    const first = await numbers();
+    assert.deepEqual(
+      ["attachment-style", "love-elimination", "life-elimination", "astro-reading", card.id].map((id) => first[id]),
+      [1, 2, 3, 4, 5],
+    );
+    const clash = await put([{ ...original, number: 4 }], [original]);
+    assert.equal(clash.status, 400);
+    assert.match(clash.data.error, /编号 04 重复/);
+    assert.equal((await put([{ ...original, number: 0 }], [original])).status, 400);
+    assert.equal((await put([{ ...original, number: 12 }], [original])).status, 200);
+    const numbered = (await get()).find((t) => t.id === card.id);
+    assert.equal(numbered.number, 12);
+    // Saving without a number, as an older sheet does, and sorting leave it alone.
+    assert.equal((await put([{ ...numbered, number: undefined, position: 1 }], [numbered])).status, 200);
+    assert.equal((await numbers())[card.id], 12);
+    Object.assign(original, (await get()).find((t) => t.id === card.id));
     const updated = {
       ...original,
       title: "Which signals?",

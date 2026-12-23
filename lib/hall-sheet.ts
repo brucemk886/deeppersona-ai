@@ -12,6 +12,7 @@ const columns = [
   "题目",
   "选项",
   "解读",
+  "编号",
 ];
 export function exportCards(cards: Card[]) {
   const quote = (value: string | number) =>
@@ -33,6 +34,7 @@ export function exportCards(cards: Card[]) {
         "",
         "",
         "",
+        c.number ?? "",
       ])
     : [
         [
@@ -47,6 +49,7 @@ export function exportCards(cards: Card[]) {
           "What do you do after a busy day?",
           "Read|Take a walk|Call a friend|Cook",
           "You make time for quiet.|Movement helps you unwind.|You seek connection.|You enjoy a hands-on task.",
+          "",
         ],
         [
           "sample-01",
@@ -60,6 +63,7 @@ export function exportCards(cards: Card[]) {
           "What would you choose on a free morning?",
           "Sleep in|Visit a café|Go hiking|Meet friends",
           "You prioritize rest.|You like a change of scene.|You seek time outside.|You make plans with others.",
+          "",
         ],
       ];
   const csv = [columns, ...data]
@@ -154,7 +158,8 @@ export async function readCards(file: File) {
       (s) => s?.trim() === name || (name === "题目" && s?.trim() === "首题"),
     ),
   );
-  if (ix.slice(0, -1).includes(-1) || !data.length || data.length > 40)
+  // Older templates have no 解读 or 编号 column.
+  if (ix.slice(0, -2).includes(-1) || !data.length || data.length > 40)
     throw Error("请保留模板所有表头，每次导入 1–40 行");
   const cards = new Map<string, CardEdit>();
   data.forEach((row, i) => {
@@ -170,6 +175,7 @@ export async function readCards(file: File) {
       prompt,
       answers,
       readings,
+      number,
     ] = ix.map((j) => row[j]?.trim() || "");
     const prev = cards.get(id);
     const question = {
@@ -212,6 +218,7 @@ export async function readCards(file: File) {
       active: active === "1",
       featured: featured === "1",
       banner: banner === "1",
+      ...(number ? { number: +number } : {}),
       ...(prompt || answers || readings ? question : {}),
     };
     if (
@@ -222,7 +229,7 @@ export async function readCards(file: File) {
       throw Error(
         "第 " +
           (i + 2) +
-          " 行无效或 ID 重复，请检查标题、分区、封面、排序、开关和四个选项",
+          " 行无效或 ID 重复，请检查标题、分区、封面、排序、编号、开关和四个选项",
       );
     cards.set(id, card);
   });

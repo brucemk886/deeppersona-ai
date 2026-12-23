@@ -78,7 +78,7 @@ export type ResultProfile = {
 };
 
 export type QuizTest = {
-  home?: { image?:string; reading?: boolean; category: string; cover: number; banner: boolean };
+  home?: { image?:string; reading?: boolean; category: string; cover: number; banner: boolean; number?: number };
   id: string;
   title: string;
   kicker: string;
