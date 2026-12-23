@@ -48,12 +48,17 @@ test("admin password requires an allowed mailbox and one atomic, short-lived cod
     assert.equal(sent.length,1);
     const verify = {mode:"reset",newPassword:password,confirm:password,step:"verify",code:sent[0].code};
     assert.match(location(await post(verify)),/error=code/);
+    const db = await mf.getD1Database("DB");
+    // Simulate a failed password write after a valid code. Retrying must still work.
+    await db.prepare("CREATE TRIGGER fail_save BEFORE UPDATE OF password ON admin_accounts BEGIN SELECT RAISE(ABORT,'fixture'); END").run();
+    assert.match(location(await post(verify,challenge(start))),/error=unavailable/);
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM admin_accounts WHERE password IS NULL AND proof IS NOT NULL AND session_hash IS NULL").first()).n,1);
+    await db.prepare("DROP TRIGGER fail_save").run();
     const results = await Promise.all([post(verify,challenge(start)),post(verify,challenge(start))]);
     assert.ok(results.every(r=>!location(r).includes("unavailable")),results.map(location).join(","));
     const success = results.filter(r=>location(r)===base+"/admin");
     assert.equal(success.length,1);
     assert.match(success[0].headers.get("set-cookie"),/deeppersona_admin=.*Max-Age=43200/);
-    const db = await mf.getD1Database("DB");
     const expire = () => db.prepare("UPDATE admin_accounts SET issued=0").run();
     await expire();
     assert.match(location(await post({...login,password:"wrong"})),/credentials/);

@@ -1,17 +1,22 @@
 import { getRuntimeEnv } from "@/db/quiz-store";
 import { adminRecipient } from "@/lib/admin-mail";
 import { adminCookie, adminDB, digest } from "./admin-auth";
-import { pbkdf2, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+
 
 type LoginEnv = {
   ADMIN_MAILER?: Fetcher;
   ADMIN_LOGIN_RATE_LIMIT?: { limit(options: {key: string}): Promise<{success: boolean}> };
 };
-const derive = promisify(pbkdf2);
+// Workers Web Crypto accepts at most 100,000 PBKDF2 iterations per call.
+// Keep a domain-separated server-side pepper outside D1.
 async function passwordHash(password: string, salt = randomBytes(16).toString("hex")) {
-  const bytes = await derive(password, salt, 600000, 32, "sha256");
-  return salt + ":" + bytes.toString("hex");
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(digest("password:v1:" + password)), "PBKDF2", false, ["deriveBits"]);
+  const bytes = await crypto.subtle.deriveBits({
+    name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000,
+  }, key, 256);
+  return salt + ":v1:" + Buffer.from(bytes).toString("hex");
 }
 
 export async function allowAttempt(request: Request, verify: boolean) {
@@ -27,7 +32,7 @@ export async function requestCode(email: string, password: string, reset: boolea
   const row = await db.prepare("SELECT password FROM admin_accounts WHERE recipient=?")
     .bind(recipient).first<{password:string|null}>();
   const prior = row?.password ?? null;
-  if (!reset && (!prior || !password || !timingSafeEqual(Buffer.from(prior),
+  if (!reset && (!prior || !/^[a-f0-9]{32}:v1:[a-f0-9]{64}$/.test(prior) || !password || !timingSafeEqual(Buffer.from(prior),
       Buffer.from(await passwordHash(password, prior.split(":")[0]))))) return {error:"credentials"};
   const id = crypto.randomUUID();
   const code = String(randomInt(1000000)).padStart(6,"0");
@@ -52,16 +57,17 @@ export async function consumeCode(id:string, code:string, newPassword:string|nul
   if (!/^[a-f0-9-]{36}$/.test(id) || !/^\d{6}$/.test(code)) return null;
   const db = await adminDB();
   const proof = digest(id+":"+code);
-  // Claim a valid code once, or count the failed attempt in the same statement.
-  const row = await db.prepare(`UPDATE admin_accounts SET attempts=attempts+1,
-    proof=CASE WHEN proof=? THEN NULL ELSE proof END
+  const purpose = newPassword === null ? "login" : "reset";
+  // Count guesses without consuming a valid code before the password is saved.
+  const row = await db.prepare(`UPDATE admin_accounts SET attempts=attempts+1
     WHERE challenge=? AND issued>? AND attempts<5 AND proof IS NOT NULL AND purpose=?
-    RETURNING proof`).bind(proof,id,Date.now()-300000,newPassword===null?"login":"reset").first<{proof:string|null}>();
-  if (row?.proof !== null) return null;
+    RETURNING proof`).bind(id,Date.now()-300000,purpose).first<{proof:string}>();
+  if (!row || !timingSafeEqual(Buffer.from(row.proof), Buffer.from(proof))) return null;
   const password = newPassword === null ? null : await passwordHash(newPassword);
   const token = randomBytes(32).toString("hex");
   const saved = await db.prepare(`UPDATE admin_accounts SET password=COALESCE(?,password),
-    session_hash=?,expires=?,challenge=NULL,issued=NULL WHERE challenge=? RETURNING recipient`)
-    .bind(password,digest("session:"+token),Date.now()+adminCookie.maxAge*1000,id).first();
+    session_hash=?,expires=?,challenge=NULL,issued=NULL,proof=NULL
+    WHERE challenge=? AND proof=? AND purpose=? AND issued>? RETURNING recipient`)
+    .bind(password,digest("session:"+token),Date.now()+adminCookie.maxAge*1000,id,proof,purpose,Date.now()-300000).first();
   return saved ? token : null;
 }
