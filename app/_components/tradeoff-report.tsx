@@ -1,5 +1,6 @@
 "use client";
 
+import LoveReflection, {type Reflection} from "./love-reflection";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -14,6 +15,7 @@ import { downloadTradeoffShareCard } from "./tradeoff-share-card";
 import s from "./tradeoff.module.css";
 
 type ReportResponse = {
+  reflection?: Reflection | null;
   id: string;
   quizId: string;
   access: TradeoffAccess;
@@ -315,6 +317,7 @@ export function TradeoffReport({
             </div>
           </div>
 
+          {access !== "free" && data?.reflection && <LoveReflection key={data.id} id={data.id} initial={data.reflection} />}
           {reading.sections.map((section, idx) => (
             <div key={section.id}>
               {access === "free" && idx > 0 && !reading.sections[idx - 1].locked && section.locked && (

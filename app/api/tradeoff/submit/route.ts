@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     }
 
     const snapshot = buildTradeoffSnapshot(parsed.quiz, parsed.value);
+    if (snapshot.quizId === "love-elimination") snapshot.loveAi = 1;
     const reportId = crypto.randomUUID();
     const compactAnswers: Record<string, number> = {};
     parsed.value.cuts.forEach((cardId, idx) => {

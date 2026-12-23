@@ -13,9 +13,19 @@ const lifeCounters = { swap: "hold", years: "keep_years", drive: "autonomy" };
 test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dynamic Stripe checkout, plan switch, webhook unlock, and zero bundle leakage", async (t) => {
   const webhookSecret = "whsec_tradeoff_local_fixture";
   const mockScript = `
+    const prompts = [];
     const sessions = new Map(), keys = new Map(), intents = new Map();
     export default { async fetch(request) {
       const url = new URL(request.url);
+      if(url.pathname==="/__ai")return Response.json(prompts);
+      if(["api.deepseek.com","generativelanguage.googleapis.com"].includes(url.hostname)){
+        const body=await request.json();
+        prompts.push(body);
+        if(body.model==="deepseek-v4-pro")return new Response(null,{status:503});
+        const text=" This is a synthetic reflection with enough text to exercise the validation rules.";
+        const content=JSON.stringify({pattern:"First Priority"+text,tension:"Tension"+text,conversation:"Conversation"+text,practice:"Practice"+text});
+        return Response.json({choices:[{finish_reason:"stop",message:{content}}]});
+      }
       const id = url.pathname.split('/').at(-1);
       if (url.pathname === '/__session') { const s = await request.json(); sessions.set(s.id, s); return Response.json({ ok: true }); }
       if (url.pathname === '/__intent') { const i = await request.json(); intents.set(i.id, i); return Response.json({ ok: true }); }
@@ -63,6 +73,7 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
         compatibilityFlags: ["nodejs_compat"],
         bindings: {
           PAYMENT_PROVIDER: "stripe",
+          DEEPSEEK_API_KEY:"mock-deepseek",GEMINI_API_KEY:"mock-gemini",
           STRIPE_SECRET_KEY: "sk_test_local_fixture",
           STRIPE_WEBHOOK_SECRET: webhookSecret,
         },
@@ -168,6 +179,12 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
       const before = await call(`/api/tradeoff/report/${reportId}`, { cookie });
       assert.equal(before.status, 200);
       assert.equal(before.data.access, "free");
+      const aiPath="/api/tradeoff/report/"+reportId;
+      const generate=()=>call(aiPath,{cookie,body:{generate:true}});
+      const requests=async()=> (await mock.fetch("https://mock/__ai")).json();
+      assert.equal((await generate()).status,403);
+      assert.equal(before.data.reflection,null);
+      assert.equal((await call("/api/admin/love-ai")).status,401);
       assert.equal(before.data.reading.timeline.length, 10);
       assert.equal(before.data.reading.highlights.length, 3);
       assert.equal(before.data.reading.sections.find((s) => s.id === "scripts").locked, true);
@@ -193,6 +210,20 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
       const after = await call(`/api/tradeoff/report/${reportId}`, { cookie });
       assert.equal(after.status, 200);
       assert.equal(after.data.access, "full");
+      assert.equal(after.data.reflection.status,"available");
+      assert.equal((await call(aiPath,{cookie,body:{generate:true},origin:"https://other.test"})).status,403);
+      assert.equal((await requests()).length,0);
+      const pair=await Promise.all([generate(),generate()]);
+      assert.ok(pair.some(x=>x.data.reflection?.status==="done"),JSON.stringify(pair.map(x=>x.data.reflection)));
+      const cached=await generate();
+      assert.equal(cached.data.reflection.parts.length,4);
+      assert.deepEqual((await call(aiPath,{cookie})).data.reflection,cached.data.reflection);
+      const ai=await requests();
+      assert.deepEqual(ai.map(r=>r.model),["deepseek-v4-pro","gemini-4-neon"]);
+      assert.deepEqual(ai[0].messages,ai[1].messages);
+      assert.ok(!JSON.stringify(ai).includes(reportId));
+      assert.ok(!JSON.stringify(ai).includes("qa-tradeoff"));
+      assert.equal(JSON.parse(ai[0].messages[1].content).followUps.length,3);
       assert.equal(after.data.reading.sections.find((s) => s.id === "scripts").locked, false);
       assert.equal(after.data.reading.sections.find((s) => s.id === "scripts").bullets.length, 12);
 
@@ -202,6 +233,8 @@ test("tradeoff quizzes: 10-card preview, live crowd stats threshold, submit, dyn
       assert.equal(await notify("charge.refunded", { refunded: true, payment_intent: pi }), 200);
       const revoked = await call(`/api/tradeoff/report/${reportId}`, { cookie });
       assert.equal(revoked.data.access, "free");
+      assert.equal(revoked.data.reflection,null);
+      assert.equal((await generate()).status,403);
     });
   } finally {
     await mf.dispose();

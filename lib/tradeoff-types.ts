@@ -109,6 +109,7 @@ export type PublicTradeoffReading = {
 };
 
 export type TradeoffSnapshot = {
+  loveAi?: 1;
   version: number;
   quizId: string;
   quizTitle: string;

@@ -1,4 +1,5 @@
 'use client';
+import LoveAiPanel from "./love-ai-panel";
 import { useEffect, useState } from 'react';
 
 type Provider = 'lemonsqueezy' | 'stripe';
@@ -31,7 +32,7 @@ export default function SettingsPanel() {
   }
   const current = data?.options.find(o => o.provider === data.provider);
   return <>
-    <div className="admin-page-heading"><div><span className="admin-kicker">网站设置</span><h1>设置</h1><p>管理网站支付渠道，保存后立即对新订单生效。</p></div></div>
+    <div className="admin-page-heading"><div><span className="admin-kicker">网站设置</span><h1>设置</h1><p>管理支付渠道和 Love Cut 付费报告解读。</p></div></div>
     <section className="admin-card payment-settings-card">
       <h2>支付渠道</h2>
       <p>当前使用：<strong>{data ? names[data.provider] : '正在读取…'}</strong>{current ? ` · ${current.sandbox ? '测试模式（不扣真钱）' : '正式收款'}` : ''}</p>
@@ -47,5 +48,6 @@ export default function SettingsPanel() {
       <p>切换只影响新订单。已创建的支付及退款继续使用原渠道，已购买的报告不受影响。</p>
       <div className="payment-settings-actions"><button className="admin-primary-button" disabled={!data || saving || selected === data.provider || !data.options.find(o => o.provider === selected)?.ready} onClick={() => void save()}>{saving ? '保存中…' : '保存支付设置'}</button><span role="status">{message}</span></div>
     </section>
+    <LoveAiPanel />
   </>;
 }
