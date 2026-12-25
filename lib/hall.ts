@@ -1,5 +1,6 @@
 import type { QuizTest } from "./quiz";
 import { isTradeoffQuizId } from "./tradeoff-quizzes";
+import { isSceneQuizId } from "./scene-quizzes";
 
 export type Card = {
   id: string;
@@ -38,7 +39,7 @@ export function validQuestion(q: Partial<HallQuestion>) {
 export const astroId = "astro-reading";
 export const categories = ["Love", "Zodiac", "Personality", "Visual"];
 export const available = (t: QuizTest) =>
-  t.active && (t.id === astroId || isTradeoffQuizId(t.id) || !!t.questionCount);
+  t.active && (t.id === astroId || isTradeoffQuizId(t.id) || isSceneQuizId(t.id) || !!t.questionCount);
 export const quizPath = (id: string) => "/quiz/" + encodeURIComponent(id);
 
 export function toCard(test: QuizTest): Card {

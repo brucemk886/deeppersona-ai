@@ -10,7 +10,13 @@ import {
   type TradeoffSubmission,
   type TradeoffTimelineEntry,
 } from "./tradeoff-types";
-import { LIFE_ELIMINATION_ID, LOVE_ELIMINATION_ID, isTradeoffQuizId, publicTradeoffQuiz } from "./tradeoff-quizzes";
+import {
+  ATTACHMENT_TRIGGER_ID,
+  LIFE_ELIMINATION_ID,
+  LOVE_ELIMINATION_ID,
+  isTradeoffQuizId,
+  publicTradeoffQuiz,
+} from "./tradeoff-quizzes";
 
 export const TRADEOFF_VERSION = 3;
 
@@ -728,9 +734,277 @@ function buildLifeSnapshot(quiz: PublicTradeoffQuiz, submission: TradeoffSubmiss
   };
 }
 
+const ATTACHMENT_PROFILES: Record<
+  "avoidant" | "anxious" | "fearful" | "secure",
+  {
+    key: string;
+    name: string;
+    badge: string;
+    oneLiner: string;
+    coreExplanation: string;
+    loopBreakdown: string;
+    steadyMatch: string;
+    drainMatch: string;
+    scripts: string[];
+  }
+> = {
+  avoidant: {
+    key: "dismissive_avoidant",
+    name: "Avoidant Deactivation Pattern",
+    badge: "SPACE-FIRST DEFENDER",
+    oneLiner: "When closeness spikes faster than your nervous system trusts, you pull away to feel safe again.",
+    coreExplanation:
+      "You guarded space, autonomy, or emotional bandwidth until the final cut — showing your alarm bell trips around pressure and engulfment far faster than around silence. Pulling back isn't coldness; it is your automatic pressure valve.",
+    loopBreakdown:
+      "When someone moves fast or demands instant reassurance, attraction suddenly drops and small flaws feel huge. Once they stop chasing and give real breathing room, your warmth comes back — creating a confusing push-pull for both sides.",
+    steadyMatch: "Partners who have their own full life, communicate clearly without guilt-tripping, and respect pacing.",
+    drainMatch: "Partners who equate constant texting with love or escalate urgency whenever you ask for a quiet evening.",
+    scripts: [
+      "Taking space without vanishing: 'I care about you and I'm a little drained tonight — let me recharge and call you tomorrow at 7.'",
+      "Slowing fast pacing: 'I really enjoy seeing you, and I feel closest when we build at a steady pace rather than rushing.'",
+      "During heavy conflict: 'I want to hear you properly without shutting down — can we take 30 minutes and come back to this?'",
+      "Protecting solo weekends: 'I need Sunday morning to reset on my own so I can show up fully for us later.'",
+      "Naming overwhelm early: 'Nothing is wrong between us — my social battery is just flat and I need a quiet night.'",
+      "Stopping silent withdrawal: 'I noticed myself pulling back after yesterday's talk. I'm not leaving — I just needed time to sort my thoughts.'",
+      "Clarifying commitment pace: 'I'm genuinely interested in seeing where this goes, and honesty works way better for me than pressure.'",
+      "Receiving partner's stress: 'I hear how heavy today was for you. Do you want me to listen right now or help brainstorm?'",
+      "Re-entering after distance: 'Thanks for giving me room yesterday. I'm clear-headed now — let's talk about what happened.'",
+      "Boundary on texting frequency: 'I'm terrible at texting during work hours, so let's catch up properly once I'm off.'",
+      "Honest vulnerability step: 'It's usually hard for me to say this out loud, so I'm practicing being direct with you.'",
+      "Clean exit if mismatched: 'I respect you too much to pull hot and cold — I don't think our relationship paces match right now.'",
+    ],
+  },
+  anxious: {
+    key: "anxious_preoccupied",
+    name: "Anxious Alarm Pattern",
+    badge: "CONNECTION-FIRST TRACKER",
+    oneLiner: "Silence and mixed signals hit you straight in the chest — your system scans for disconnection before anything is even wrong.",
+    coreExplanation:
+      "Leaving silence, slow replies, or emotional coldness standing at #1 shows your alarm system watches distance far more closely than closeness. Uncertainty drains you faster than direct bad news ever could.",
+    loopBreakdown:
+      "When a partner pulls back slightly, the urge to fix, double-text, or test whether they still care spikes immediately — which often pushes avoidant partners even further away, confirming the exact fear you were trying to prevent.",
+    steadyMatch: "Partners who communicate delays proactively, repair quickly after conflict, and match effort with words.",
+    drainMatch: "Partners who disappear under stress, stay vague about intentions, or treat reassurance like a chore.",
+    scripts: [
+      "Naming slow-reply anxiety calmly: 'Hey, I noticed things felt quieter this week — is work slammed or is something on your mind?'",
+      "Asking for clarity without chasing: 'I really like spending time with you and I prefer knowing where we stand — how are you feeling about us?'",
+      "Interrupting silent treatment: 'I'm happy to give you space to cool off — just let me know roughly when you want to talk so I'm not guessing.'",
+      "Holding self-respect on mixed signals: 'I enjoy you, and I only invest when interest feels mutual and consistent.'",
+      "Self-pause before double-texting: Write your message in Notes, wait 2 hours, then send one direct sentence instead of three hints.",
+      "Setting repair expectations: 'We don't have to solve everything tonight, I just need to know we're still on the same team.'",
+      "Checking assumptions directly: 'My brain fills in blanks when replies drop off — are we good?'",
+      "Asking for simple reassurance: 'A quick heads-up when your week gets busy helps me relax a ton.'",
+      "Noting hot-and-cold behavior: 'Last weekend felt great and this week felt distant — what shifted for you?'",
+      "Protecting your own schedule: 'I'd love to see you Thursday — I already have plans Wednesday night.'",
+      "Receiving space without spiraling: 'Got it, take tonight to unwind. Text me tomorrow when you're up for chatting.'",
+      "Walking away cleanly: 'I'm looking for steady, reciprocal effort, so I'm going to step back here.'",
+    ],
+  },
+  fearful: {
+    key: "fearful_avoidant",
+    name: "Fearful-Avoidant Push-Pull",
+    badge: "CLOSE YET GUARDED",
+    oneLiner: "You crave real depth — yet the exact moment someone gets close enough to hurt you, your armor snaps shut.",
+    coreExplanation:
+      "Your cuts show a classic double bind: mixed signals or rejection sting deeply, yet being fully seen or overwhelmed also makes you want to bolt. You protect yourself by acting composed outside while bracing inside.",
+    loopBreakdown:
+      "You often test closeness from behind a cool exterior: wanting someone to prove they won't leave while simultaneously keeping one foot near the door. That tension makes calm partners feel unfamiliar and chaotic ones feel magnetic.",
+    steadyMatch: "Partners who stay patient, transparent, and consistent without taking your guarded moments personally.",
+    drainMatch: "Partners who blow hot and cold or push past your boundaries before trust has actually been earned.",
+    scripts: [
+      "Dropping the cool mask safely: 'I tend to act unfazed when something actually hurts — I'm trying to just tell you directly instead.'",
+      "Naming push-pull in real time: 'Part of me wants to get closer right now and part of me is nervous — I'm not pulling away from you.'",
+      "Slowing a spiral before shutting down: 'I felt triggered just now and my reflex is to close off. Give me 20 minutes to breathe and talk.'",
+      "Calling out mixed signals: 'Inconsistency makes me put walls up fast. I'd rather have plain honesty even if it's awkward.'",
+      "Letting someone see a small truth: 'Honestly, that comment stung more than I let on earlier.'",
+      "Checking fear vs reality: 'Before I assume you're pulling back, can I just ask if you're stressed this week?'",
+      "Accepting steady warmth: 'You being consistent is actually new for me, so if I look surprised, it's a good thing.'",
+      "Setting pacing clearly: 'I open up in layers — steady actions help me trust way faster than big promises.'",
+      "Preventing pre-emptive breakup: 'When I feel scared of getting hurt I want to end things early, so I'm pausing to check in instead.'",
+      "Repairing after acting cold: 'I went icy earlier because I felt caught off guard, not because I stopped caring.'",
+      "Filtering unavailable partners: 'I've learned I don't thrive in grey areas — I'm stepping back unless we both want the same thing.'",
+      "Building weekly check-ins: 'Can we keep things direct with each other? Knowing we'll talk openly makes me feel ten times safer.'",
+    ],
+  },
+  secure: {
+    key: "secure_standard",
+    name: "Grounded Standard Pattern",
+    badge: "ACTION OVER GAMES",
+    oneLiner: "Neither space nor closeness rattles you easily — what actually breaks trust is words not matching actions.",
+    coreExplanation:
+      "You brushed past common anxiety triggers and suffocation panic alike, leaving plain reliability standing at the end. Your attachment instinct looks for consistency, direct communication, and mutual follow-through.",
+    loopBreakdown:
+      "Your only real risk is staying too patient with inconsistent daters because you assume others communicate as straightforwardly as you do — giving extra chances long after their actions already answered.",
+    steadyMatch: "Partners who are direct, accountable, and genuinely ready to build without hot-and-cold games.",
+    drainMatch: "Chronic avoidants or breadcrumb daters who coast on your calm patience without stepping up.",
+    scripts: [
+      "Holding action over promises: 'I appreciate what you said — I pay closest attention to how things show up week to week.'",
+      "Addressing sudden distance: 'Feels like communication dropped off lately. What's going on on your end?'",
+      "Setting clear pace: 'I enjoy this and I'm looking for something steady — want to make sure we're aligned.'",
+      "De-escalating tension: 'Let's both take a breath and solve the actual issue instead of talking past each other.'",
+      "Supporting an overwhelmed partner: 'Take the evening you need; let's talk tomorrow when we're both fresh.'",
+      "Declining mixed signals: 'I like clear, mutual effort, so let's leave things here if you're unsure.'",
+      "Asking directly for repair: 'That didn't sit right with me earlier — can we clear it up before we move on?'",
+      "Balancing space & closeness: 'Love spending Saturday together; I'll take Sunday morning for my own reset.'",
+      "Checking long-term fit early: 'What does a healthy relationship actually look like for you day to day?'",
+      "Holding boundaries warmly: 'I care about you, and that boundary isn't negotiable for me.'",
+      "Inviting vulnerability: 'You never have to guess with me — tell me straight if something feels off.'",
+      "Clean closure: 'I've enjoyed getting to know you, and I can tell we want different things right now.'",
+    ],
+  },
+};
+
+function buildAttachmentSnapshot(quiz: PublicTradeoffQuiz, submission: TradeoffSubmission): TradeoffSnapshot {
+  const byId = new Map(quiz.cards.map((c) => [c.id, c]));
+  const replay = replayArena(quiz.cards, submission.cuts);
+  const survivor = replay.survivor ?? quiz.cards[0];
+  const firstCut = byId.get(submission.cuts[0]) ?? quiz.cards[1];
+  const finalCut = byId.get(submission.cuts[submission.cuts.length - 1]) ?? quiz.cards[2];
+  const timeline = buildTimeline(quiz.cards, submission.cuts, survivor);
+
+  const scores: Record<"avoidant" | "anxious" | "fearful" | "secure", number> = {
+    avoidant: 0,
+    anxious: 0,
+    fearful: 0,
+    secure: 0,
+  };
+  // Weight cards that survived longer + counter-attack reflex & loop
+  const addTrait = (trait: string | undefined, pts: number) => {
+    if (trait === "avoidant" || trait === "anxious" || trait === "fearful" || trait === "secure") {
+      scores[trait] += pts;
+    }
+  };
+  addTrait(survivor.trait, 5);
+  addTrait(finalCut.trait, 3);
+  const eighth = byId.get(submission.cuts[submission.cuts.length - 2]);
+  addTrait(eighth?.trait, 2);
+
+  const reflex = submission.counterChoices.reflex ?? "shut_down";
+  const loop = submission.counterChoices.loop ?? "pull_close";
+  const swapChoice = submission.counterChoices.swap ?? "shield";
+  const reflexTrait: Record<string, "avoidant" | "anxious" | "fearful" | "secure"> = {
+    shut_down: "avoidant",
+    spiral: "anxious",
+    push_pull: "fearful",
+    name_it: "secure",
+  };
+  addTrait(reflexTrait[reflex], 4);
+  if (loop === "pull_close") addTrait("avoidant", 2);
+  if (loop === "chase_cold") addTrait("anxious", 2);
+
+  // If both avoidant & anxious signals are high (>= 4 each), route to fearful-avoidant push-pull
+  let primary: "avoidant" | "anxious" | "fearful" | "secure" = "avoidant";
+  if (scores.avoidant >= 4 && scores.anxious >= 4) {
+    primary = "fearful";
+  } else {
+    primary = (Object.entries(scores).sort((a, b) => b[1] - a[1])[0]?.[0] as typeof primary) ?? "avoidant";
+  }
+
+  const profile = ATTACHMENT_PROFILES[primary];
+  const reflexLabel: Record<string, string> = {
+    shut_down: "Quiet Shutdown",
+    spiral: "Urgent Spiral",
+    push_pull: "Cool Mask / Inner Panic",
+    name_it: "Direct Pause & Ask",
+  };
+  const swapNote =
+    swapChoice === "shield"
+      ? `In Counter-Attack #1, you willingly accepted BOTH ${finalCut.label} & ${firstCut.label} just to erase ${survivor.label} — confirming ${survivor.label} is your sharpest attachment nerve.`
+      : `In Counter-Attack #1, you refused to stack extra friction even to dodge ${survivor.label} — showing real self-awareness even when triggered.`;
+
+  const shareQuote = `Out of 10 relationship triggers, I shrugged off ${firstCut.label}, broke at ${survivor.label}, and landed on ${profile.name}.`;
+
+  const sections: TradeoffSnapshot["sections"] = [
+    {
+      id: "attachment_core",
+      title: `Your Pattern: ${profile.name}`,
+      access: "free",
+      tag: profile.badge,
+      hook: profile.oneLiner,
+      body: [
+        profile.coreExplanation,
+        `Out of 10 triggers, ${survivor.label} beat ${finalCut.label} in your final 1v1 — paired with your 10-minute body reflex (${reflexLabel[reflex] ?? "Quiet Shutdown"}).`,
+      ],
+    },
+    {
+      id: "first_shrug",
+      title: `Why ${firstCut.label} didn't faze you`,
+      access: "free",
+      tag: "1ST CUT + SHIELD CHECK",
+      hook: `You crossed out ${firstCut.label} on Cut #1 without hesitating.`,
+      body: [firstCut.cutWhisper, swapNote],
+    },
+    {
+      id: "trigger_loop",
+      title: `Your Push-Pull Loop: ${survivor.label} vs. ${finalCut.label}`,
+      access: "basic",
+      tag: "ATTACHMENT CYCLE",
+      hook: `Carrying both ${survivor.label} and ${finalCut.label} to the final 2 reveals the exact cycle that drains your dating life.`,
+      peek: `Once ${survivor.label.toLowerCase()} activates your ${reflexLabel[reflex]?.toLowerCase() ?? "defense"} reflex, relationships tend to lock into...`,
+      body: [
+        profile.loopBreakdown,
+        `Your #9 runner-up (${finalCut.label}) is your secondary tripwire — whenever both hit in the same week, your nervous system shifts straight into self-protection.`,
+        `Loop check: ${loop === "pull_close" ? "You admitted pulling away or feeling trapped once someone truly gets close." : "You admitted getting pulled hardest toward people who blow hot and cold."}`,
+      ],
+    },
+    {
+      id: "match_dynamics",
+      title: "Who steadies your nervous system vs. who sets it off",
+      access: "basic",
+      tag: "PARTNER FIT",
+      hook: `Why certain partners feel calm immediately while others keep you on edge for months.`,
+      peek: `With a ${profile.name} profile, the fastest way to stop repeating old cycles is spotting...`,
+      body: [`Who steadies you: ${profile.steadyMatch}`, `Who drains you fastest: ${profile.drainMatch}`],
+    },
+    {
+      id: "scripts",
+      title: "12 Copy-Ready Attachment & Boundary Scripts",
+      access: "full",
+      tag: "COMPLETE PLAYBOOK",
+      hook: `Exact calm sentences tailored for ${profile.name} moments — no ghosting, no chasing.`,
+      peek: `Word-for-word replies for asking for space safely, handling slow replies, and breaking hot-and-cold loops...`,
+      body: [`Keep these 12 direct scripts saved for the exact moments ${survivor.label.toLowerCase()} or ${finalCut.label.toLowerCase()} shows up:`],
+      bullets: profile.scripts,
+    },
+    {
+      id: "ledger",
+      title: "Your Complete 10-Trigger Ranking",
+      access: "full",
+      tag: "SAVED RECORD",
+      hook: `Every trigger from easiest to handle (#1) to sharpest nerve (#10), saved permanently.`,
+      peek: `From ${firstCut.label} down to ${survivor.label}...`,
+      body: timeline.map((item) => `${item.roundLabel}: ${item.label}`),
+    },
+  ];
+
+  return {
+    version: TRADEOFF_VERSION,
+    quizId: quiz.id,
+    quizTitle: quiz.title,
+    theme: quiz.theme,
+    submission,
+    archetype: {
+      key: profile.key,
+      name: profile.name,
+      badge: profile.badge,
+      oneLiner: profile.oneLiner,
+    },
+    survivor: { id: survivor.id, label: survivor.label, image: survivor.image, sublabel: survivor.sublabel },
+    highlights: [
+      { label: "Top Trigger", value: survivor.label },
+      { label: "10-Min Reflex", value: reflexLabel[reflex] ?? "Quiet Shutdown" },
+      { label: "Unfazed By", value: firstCut.label },
+    ],
+    timeline,
+    shareQuote,
+    sections,
+  };
+}
+
 export function buildTradeoffSnapshot(quiz: PublicTradeoffQuiz, submission: TradeoffSubmission): TradeoffSnapshot {
   if (quiz.id === LOVE_ELIMINATION_ID) return buildLoveSnapshot(quiz, submission);
   if (quiz.id === LIFE_ELIMINATION_ID) return buildLifeSnapshot(quiz, submission);
+  if (quiz.id === ATTACHMENT_TRIGGER_ID) return buildAttachmentSnapshot(quiz, submission);
   return buildLoveSnapshot(quiz, submission);
 }
 

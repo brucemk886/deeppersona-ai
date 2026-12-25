@@ -44,7 +44,7 @@ export type PublicTradeoffQuiz = {
   title: string;
   shortName: string;
   category: string;
-  theme: "love" | "life";
+  theme: "love" | "life" | "attachment";
   durationLabel: string;
   tagline: string;
   emailGate: TradeoffEmailGate;
@@ -52,6 +52,12 @@ export type PublicTradeoffQuiz = {
   challengerHeadline: string;
   narrowHeadline: string;
   finalHeadline: string;
+  stampLabel?: string;
+  winnerBadge?: string;
+  finalEyebrow?: string;
+  cutPromptHint?: string;
+  finalPromptHint?: string;
+  swapKeptLabel?: string;
   cards: TradeoffCard[];
   counterAttacks: CounterAttackConfig[];
   plans: Record<TradeoffPlanId, TradeoffPlan>;
@@ -88,7 +94,7 @@ export type PublicTradeoffReading = {
   version: number;
   quizId: string;
   quizTitle: string;
-  theme: "love" | "life";
+  theme: "love" | "life" | "attachment";
   access: TradeoffAccess;
   archetype: {
     key: string;
@@ -112,7 +118,7 @@ export type TradeoffSnapshot = {
   version: number;
   quizId: string;
   quizTitle: string;
-  theme: "love" | "life";
+  theme: "love" | "life" | "attachment";
   submission: TradeoffSubmission;
   archetype: PublicTradeoffReading["archetype"];
   survivor: PublicTradeoffReading["survivor"];

@@ -2,7 +2,8 @@ import type { CounterAttackConfig, PublicTradeoffQuiz, TradeoffCard } from "./tr
 
 export const LOVE_ELIMINATION_ID = "love-elimination";
 export const LIFE_ELIMINATION_ID = "life-elimination";
-export const TRADEOFF_QUIZ_IDS = [LOVE_ELIMINATION_ID, LIFE_ELIMINATION_ID] as const;
+export const ATTACHMENT_TRIGGER_ID = "attachment-trigger";
+export const TRADEOFF_QUIZ_IDS = [LOVE_ELIMINATION_ID, LIFE_ELIMINATION_ID, ATTACHMENT_TRIGGER_ID] as const;
 export type TradeoffQuizId = (typeof TRADEOFF_QUIZ_IDS)[number];
 
 export function isTradeoffQuizId(id: string): id is TradeoffQuizId {
@@ -299,6 +300,146 @@ const LIFE_COUNTERS: CounterAttackConfig[] = [
   },
 ];
 
+const ATTACHMENT_CARDS: TradeoffCard[] = [
+  {
+    id: "read",
+    label: "Read, No Reply",
+    sublabel: "6 hours of silence",
+    image: "/cards/attach-read.webp",
+    trait: "anxious",
+    cutTag: "STEADY NERVES",
+    cutWhisper: "Slow replies don't rattle you — you assume people get busy, not that they're leaving.",
+    keepWhisper: "Silence hits straight at abandonment alarm. Nothing spirals you faster than being left guessing.",
+  },
+  {
+    id: "cling",
+    label: "Too Close, Too Fast",
+    sublabel: "Zero breathing room",
+    image: "/cards/attach-cling.webp",
+    trait: "avoidant",
+    cutTag: "LOVES CLOSENESS",
+    cutWhisper: "High closeness feels reassuring to you — distance is what actually unsettles you.",
+    keepWhisper: "Instant suffocation alarm. When someone moves too fast, your reflex is to pull back and reclaim air.",
+  },
+  {
+    id: "hotcold",
+    label: "Hot Then Cold",
+    sublabel: "Warm yesterday, distant today",
+    image: "/cards/attach-hotcold.webp",
+    trait: "fearful",
+    cutTag: "THICK SKIN",
+    cutWhisper: "Mood shifts don't immediately pull you off-center — another trigger hits much closer.",
+    keepWhisper: "Inconsistency traps you in push-pull: craving closeness while bracing for the drop.",
+  },
+  {
+    id: "talk",
+    label: "“We Need to Talk”",
+    sublabel: "Sudden heavy conversation",
+    image: "/cards/attach-talk.webp",
+    trait: "avoidant",
+    cutTag: "DIRECT COMMUNICATOR",
+    cutWhisper: "Heavy talks don't scare you off — clarity feels safer than guessing.",
+    keepWhisper: "Emotional confrontation triggers instant shutdown. You'd rather disappear for a day than feel cornered.",
+  },
+  {
+    id: "silent",
+    label: "Silent Treatment",
+    sublabel: "Shut out after conflict",
+    image: "/cards/attach-silent.webp",
+    trait: "anxious",
+    cutTag: "SELF-CONTAINED",
+    cutWhisper: "You can sit through a cold shoulder without panicking — space doesn't immediately feel like rejection.",
+    keepWhisper: "Being frozen out hurts far worse than arguing. You need repair now, not a closed door.",
+  },
+  {
+    id: "effort",
+    label: "Empty Promises",
+    sublabel: "Big words, zero action",
+    image: "/cards/attach-effort.webp",
+    trait: "secure",
+    cutTag: "HIGH PATIENCE",
+    cutWhisper: "Broken small promises annoy you, yet a deeper emotional trigger cuts far sharper.",
+    keepWhisper: "You aren't scared of closeness or space — you simply refuse inconsistency between words and actions.",
+  },
+  {
+    id: "overload",
+    label: "Emotional Overload",
+    sublabel: "Asked to carry their panic",
+    image: "/cards/attach-overload.webp",
+    trait: "avoidant",
+    cutTag: "HIGH EMOTIONAL BANDWIDTH",
+    cutWhisper: "Big feelings don't make you flee — you're comfortable holding space when someone leans on you.",
+    keepWhisper: "When someone's emotional needs feel heavy, your system freezes and reaches for the exit.",
+  },
+  {
+    id: "mixed",
+    label: "Mixed Signals",
+    sublabel: "Close enough to hope, never clear",
+    image: "/cards/attach-mixed.webp",
+    trait: "fearful",
+    cutTag: "CLEAR BOUNDARIES",
+    cutWhisper: "You don't linger in grey zones — ambiguity is easy for you to walk past.",
+    keepWhisper: "Half-in, half-out connections hook you hardest: never safe enough to trust, never gone enough to leave.",
+  },
+  {
+    id: "space",
+    label: "No Solo Space",
+    sublabel: "Every weekend claimed",
+    image: "/cards/attach-space.webp",
+    trait: "avoidant",
+    cutTag: "TOGETHERNESS FIRST",
+    cutWhisper: "Spending every weekend together sounds good to you — losing freedom isn't your alarm bell.",
+    keepWhisper: "Independence is oxygen. The moment a relationship starts shrinking your solo world, attraction drops.",
+  },
+  {
+    id: "vulnerable",
+    label: "Seen Too Deeply",
+    sublabel: "Your soft spot exposed",
+    image: "/cards/attach-vulnerable.webp",
+    trait: "fearful",
+    cutTag: "OPEN BOOK",
+    cutWhisper: "Being emotionally seen doesn't make you bolt — secrecy isn't your armor.",
+    keepWhisper: "You want real intimacy until someone actually sees behind your guard — then the urge to run spikes.",
+  },
+];
+
+const ATTACHMENT_COUNTERS: CounterAttackConfig[] = [
+  {
+    id: "swap",
+    badge: "COUNTER-ATTACK 1 OF 3 · THE SHIELD",
+    layout: "photo_swap",
+    headline: "Endure BOTH {{final_cut}} & {{first_cut}} — if it meant NEVER facing {{survivor}} again?",
+    subtext: "Two triggers you brushed off in exchange for erasing the one that breaks your guard.",
+    options: [
+      { id: "shield", label: "Yes — erase {{survivor}} forever", detail: "I can handle {{final_cut}} + {{first_cut}}, just not {{survivor}}", tag: "core_wound" },
+      { id: "keep_real", label: "No deal — don't stack two extra problems", detail: "Even {{survivor}} isn't worth doubling the friction", tag: "balanced" },
+    ],
+  },
+  {
+    id: "reflex",
+    badge: "COUNTER-ATTACK 2 OF 3 · 10-MINUTE REFLEX",
+    layout: "cards",
+    headline: "When {{survivor}} actually hits, what does your body do in the first 10 minutes?",
+    options: [
+      { id: "shut_down", label: "Go quiet, pull back, and suddenly feel numb or distant", tag: "avoidant" },
+      { id: "spiral", label: "Overthink every message and feel an urgent pull to fix it now", tag: "anxious" },
+      { id: "push_pull", label: "Act completely unbothered outside while panicking inside", tag: "fearful" },
+      { id: "name_it", label: "Pause to steady myself, then ask directly what's going on", tag: "secure" },
+    ],
+  },
+  {
+    id: "loop",
+    badge: "COUNTER-ATTACK 3 OF 3 · DATING LOOP",
+    layout: "duel",
+    headline: "Be honest — which relationship pattern has burned you more times?",
+    subtext: "This locks in whether you're the distancer, the pursuer, or caught switching roles.",
+    options: [
+      { id: "pull_close", label: "Losing interest or feeling trapped once someone truly gets close", detail: "Classic Avoidant / Push-Pull deactivation loop", tag: "avoidant" },
+      { id: "chase_cold", label: "Getting pulled hardest toward people who blow hot and cold", detail: "Classic Anxious–Avoidant trap", tag: "anxious" },
+    ],
+  },
+];
+
 const QUIZZES: Record<TradeoffQuizId, PublicTradeoffQuiz> = {
   [LOVE_ELIMINATION_ID]: {
     id: LOVE_ELIMINATION_ID,
@@ -382,6 +523,55 @@ const QUIZZES: Record<TradeoffQuizId, PublicTradeoffQuiz> = {
           "Personalized 12-month priority reset rules",
           "3 quiet habits draining your time & energy right now",
           "Complete 10-card decision ledger",
+        ],
+      },
+    },
+  },
+  [ATTACHMENT_TRIGGER_ID]: {
+    id: ATTACHMENT_TRIGGER_ID,
+    title: "Attachment Trigger Cut",
+    shortName: "ATTACHMENT CUT",
+    category: "Love",
+    theme: "attachment",
+    durationLabel: "60 sec · 10 triggers + 3 checks",
+    tagline: "Cross out the relationship moments you can handle until only the ONE trigger that exposes your attachment style survives.",
+    emailGate: "inline_soft",
+    cutHeadline: "Cut what you can handle.",
+    challengerHeadline: "New trigger enters. Cut one.",
+    narrowHeadline: "Getting sharper. Cut one.",
+    finalHeadline: "What breaks you first?",
+    stampLabel: "HANDLE IT",
+    winnerBadge: "BIGGEST TRIGGER",
+    finalEyebrow: "FINAL 1V1 · TAP WHAT HITS HARDEST",
+    cutPromptHint: "Tap a moment you can handle to cross it out",
+    finalPromptHint: "Tap the ONE moment that trips your attachment reflex first",
+    swapKeptLabel: "TRIGGER",
+    cards: ATTACHMENT_CARDS,
+    counterAttacks: ATTACHMENT_COUNTERS,
+    plans: {
+      basic: {
+        id: "basic",
+        name: "Attachment Trigger Map",
+        cents: 999,
+        blurb: "Your exact attachment type + why you pull away or spiral",
+        bullets: [
+          "Your primary & secondary attachment pattern decoded",
+          "How your top trigger activates Avoidant or Anxious reflexes",
+          "Why you keep landing in the exact same push-pull cycle",
+          "Saved permanently to your private report link",
+        ],
+      },
+      full: {
+        id: "full",
+        name: "Complete Attachment Playbook + 12 Scripts",
+        cents: 1499,
+        badge: "MOST POPULAR",
+        blurb: "Full trigger map + 12 scripts for space, shutdowns & slow replies",
+        bullets: [
+          "Everything in the Attachment Trigger Map",
+          "12 word-for-word scripts for Avoidant shutdowns & Anxious spirals",
+          "How to ask for space without triggering panic (and vice versa)",
+          "30-day calm-dating reset checklist",
         ],
       },
     },

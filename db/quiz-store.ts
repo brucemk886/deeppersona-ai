@@ -387,6 +387,14 @@ async function initializeCatalog(): Promise<void> {
       (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
       SELECT 'life-elimination','10-Card Life Cut','Personality','All 10 life upgrades enter 4 at a time. Cut 9 until 1 survives, then face 3 devil''s deals.','','{}',102,1,1,499,'text','{"category":"Personality","cover":7,"banner":true}'
       WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
+    db.prepare(`INSERT OR IGNORE INTO quiz_tests
+      (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
+      SELECT 'attachment-trigger','Attachment Trigger Cut','Love','Cross out the relationship moments you can handle until only the ONE trigger that exposes your attachment style survives.','','{}',103,1,1,999,'text','{"category":"Love","cover":3,"banner":true}'
+      WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
+    db.prepare(`INSERT OR IGNORE INTO quiz_tests
+      (id,title,kicker,description,cover_atlas_path,results_json,position,active,featured,report_price_cents,presentation_mode,home_json)
+      SELECT 'avoidant-scenes','Avoidant or Anxious? 6-Scene Quiz','Love','Six real relationship scenes. Tap your gut reaction photo — reveal if you lean Avoidant, Anxious, Fearful-Avoidant, or Secure.','','{}',104,1,1,999,'text','{"category":"Love","cover":4,"banner":true}'
+      WHERE (SELECT seed_defaults FROM quiz_catalog_state WHERE id = 1) = 1`),
     ...defaultQuestions.map((question) =>
       db.prepare(`INSERT OR IGNORE INTO quiz_questions
         (id, test_id, kicker, prompt, atlas_path, options_json, position, active)

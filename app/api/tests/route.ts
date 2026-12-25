@@ -4,6 +4,7 @@ import { deleteTest, listQuestions, listTests, saveTest } from "@/db/quiz-store"
 import { paymentError, requireSameOrigin } from "@/lib/payment-http";
 import { normalizePresentationMode, type QuizTest } from "@/lib/quiz";
 import { isTradeoffQuizId } from "@/lib/tradeoff-quizzes";
+import { isSceneQuizId } from "@/lib/scene-quizzes";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function PUT(request: Request) {
 
   try { requireSameOrigin(request); } catch(error) { return paymentError(error); }
   const body = (await request.json()) as QuizTest;
-  if (body.id === 'astro-reading' || isTradeoffQuizId(body.id)) return Response.json({error:'请使用首页管理。'},{status:409});
+  if (body.id === 'astro-reading' || isTradeoffQuizId(body.id) || isSceneQuizId(body.id)) return Response.json({error:'请使用首页管理。'},{status:409});
   if (!Number.isSafeInteger(body.reportPriceCents) || body.reportPriceCents < 0 ||
       (body.reportPriceCents > 0 && body.reportPriceCents < 50) || body.reportPriceCents > 99999999) {
     return Response.json({ error: "报告价格须为 0（免费），或至少 0.50 美元。" }, { status: 400 });

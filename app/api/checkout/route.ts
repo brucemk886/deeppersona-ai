@@ -20,6 +20,7 @@ import { paymentConfig } from '@/lib/payment-config';
 import { createLemonCheckout, lemonPayment } from '@/lib/lemonsqueezy';
 import { orderRefundPolicy, LEGACY_REFUND_POLICY } from '@/lib/refund-policy';
 import { isTradeoffQuizId } from '@/lib/tradeoff-quizzes';
+import { isSceneQuizId } from '@/lib/scene-quizzes';
 
 export async function POST(request: Request) {
   try {
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     if (typeof body.reportId !== "string") throw new PaymentError("Choose a report first.");
     const report = await ownedReport(body.reportId, readProfileId(request), request);
     if(report.test_id==="astro-reading") throw new PaymentError("Please use the checkout on your love reading.",409);
-    if(isTradeoffQuizId(report.test_id)) throw new PaymentError("Please use the checkout on your report.",409);
+    if(isTradeoffQuizId(report.test_id) || isSceneQuizId(report.test_id)) throw new PaymentError("Please use the checkout on your report.",409);
     const limiter = getRuntimeEnv().CHECKOUT_RATE_LIMIT;
     if (limiter && !(await limiter.limit({ key: `checkout:${report.profile_id}` })).success) {
       return new Response(JSON.stringify({ error: 'Too many checkout attempts. Please wait one minute and try again.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Retry-After': '60' } });

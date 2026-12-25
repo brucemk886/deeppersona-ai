@@ -285,7 +285,7 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
         : quiz.cutHeadline;
 
   const eyebrow = isFinalDuel
-    ? "FINAL 1V1 · TAP TO KEEP"
+    ? quiz.finalEyebrow || "FINAL 1V1 · TAP TO KEEP"
     : queue.length > 0
       ? `CUT ${stepIndex + 1} OF ${totalSteps} · ${queue.length} WAITING`
       : `CUT ${stepIndex + 1} OF ${totalSteps} · FINAL STRETCH`;
@@ -376,13 +376,13 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
                       <img src={card.image} alt={card.label} className={s.photoImg} />
                       <div className={s.scrim} />
                       {card.priceTag && <span className={s.priceBadge}>{card.priceTag}</span>}
-                      {isWinner && <span className={s.keptBadge}>KEPT FOREVER</span>}
+                      {isWinner && <span className={s.keptBadge}>{quiz.winnerBadge || "KEPT FOREVER"}</span>}
                       {isSlashing && (
                         <div className={s.slashOverlay}>
                           <svg className={s.slashX} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round">
                             <path d="M14 14L50 50M50 14L14 50" />
                           </svg>
-                          <span className={s.goneStamp}>GONE</span>
+                          <span className={s.goneStamp}>{quiz.stampLabel || "GONE"}</span>
                         </div>
                       )}
                       <div className={s.photoMeta}>
@@ -421,7 +421,7 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
                           <svg className={s.slashX} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round">
                             <path d="M14 14L50 50M50 14L14 50" />
                           </svg>
-                          <span className={s.goneStamp}>GONE</span>
+                          <span className={s.goneStamp}>{quiz.stampLabel || "GONE"}</span>
                         </div>
                       )}
                       <div className={s.photoMeta}>
@@ -443,8 +443,8 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
               ) : (
                 <span className={s.quietNote}>
                   {isFinalDuel
-                    ? "Tap the card you refuse to give up"
-                    : `${quiz.durationLabel} · Tap any card to cross it out`}
+                    ? quiz.finalPromptHint || "Tap the card you refuse to give up"
+                    : `${quiz.durationLabel} · ${quiz.cutPromptHint || "Tap any card to cross it out"}`}
                 </span>
               )}
             </div>
@@ -468,7 +468,7 @@ export function TradeoffQuiz({ quiz }: { quiz: PublicTradeoffQuiz }) {
                 <div className={s.swapSingle}>
                   <img src={survivorCard.image} alt={survivorCard.label} className={s.photoImg} />
                   <div className={s.scrim} />
-                  <span className={s.priceBadge}>KEPT</span>
+                  <span className={s.priceBadge}>{quiz.swapKeptLabel || "KEPT"}</span>
                   <div className={s.photoMeta}>
                     <span className={s.photoTitle} style={{ fontSize: 15 }}>
                       {survivorCard.label}

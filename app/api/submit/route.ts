@@ -12,6 +12,7 @@ import { catalogQuestion, publicTest } from "@/lib/public-quiz";
 import { createProfileId, profileCookie, readProfileId } from "@/lib/profile-cookie";
 import { PaymentError, paymentError, requireSameOrigin } from "@/lib/payment-http";
 import { isTradeoffQuizId } from "@/lib/tradeoff-quizzes";
+import { isSceneQuizId } from "@/lib/scene-quizzes";
 
 function hasCompleteAnswers(questions: QuizQuestion[], choices: Record<string, number>) {
   return questions.length > 0 && Object.keys(choices).length === questions.length &&
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "no-store" } });
     }
     const test = (await listTests()).find((item) => item.id === body.testId);
-    if (!test || test.id === "astro-reading" || isTradeoffQuizId(test.id)) throw new PaymentError("This test is unavailable.", 404);
+    if (!test || test.id === "astro-reading" || isTradeoffQuizId(test.id) || isSceneQuizId(test.id)) throw new PaymentError("This test is unavailable.", 404);
     let questions = await listQuestions(test.id);
     const choices = body.answerChoices;
     questions = restoreRetiredCoreSkips(questions, choices, body.answerOptionIds);

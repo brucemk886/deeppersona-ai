@@ -7,6 +7,15 @@ export function answerRecords(snapshotJson: string | null, events: { question_id
   try {
     let snapshot = JSON.parse(snapshotJson ?? 'null');
     if (snapshot?.kind === 'astro') snapshot = { ...snapshot, ...(astroAdminAnswers(snapshot) ?? {}) };
+    if (snapshot?.kind === 'scene' && Array.isArray(snapshot?.choices)) {
+      const rows: AnswerRecord[] = [
+        { questionId: 'archetype', prompt: 'Attachment Pattern', optionLabel: String(snapshot.archetype?.name ?? ''), optionIndex: 0, atlasPath: null, source: 'snapshot' },
+      ];
+      for (const item of snapshot.choices as Array<{ sceneId: string; prompt: string; label: string }>) {
+        rows.push({ questionId: item.sceneId, prompt: item.prompt, optionLabel: item.label, optionIndex: null, atlasPath: null, source: 'snapshot' });
+      }
+      return rows;
+    }
     if (typeof snapshot?.quizId === 'string' && Array.isArray(snapshot?.timeline) && snapshot?.survivor) {
       const rows: AnswerRecord[] = [
         { questionId: 'archetype', prompt: 'Archetype', optionLabel: String(snapshot.archetype?.name ?? ''), optionIndex: 0, atlasPath: null, source: 'snapshot' },
